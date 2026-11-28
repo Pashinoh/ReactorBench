@@ -83,6 +83,12 @@ export function totalReactivity(preset: ReactorPreset, state: ReactorState, cont
   return rod + scram + doppler + voidTerm;
 }
 
+/** Fuel-temperature rate from the same energy balance the solver integrates. */
+export function fuelTempRate(preset: ReactorPreset, state: ReactorState): number {
+  const heatToCoolant = preset.coreHeatTransferWPerK * (state.fuelTempC - state.coolantTempC);
+  return (state.thermalPowerW - heatToCoolant) / preset.fuelHeatCapacityJPerK;
+}
+
 /** Steady-state initial state: critical, at nominal power and temperature. */
 export function createInitialState(preset: ReactorPreset): ReactorState {
   const power = preset.thermalPowerNominalW;
@@ -127,7 +133,7 @@ function derivatives(preset: ReactorPreset, state: ReactorState, controls: Contr
     dPrecursor:
       (preset.delayedNeutronFraction / preset.promptNeutronGenerationTimeS) * state.thermalPowerW -
       preset.precursorDecayConstantPerS * state.precursor,
-    dFuelTemp: (state.thermalPowerW - heatToCoolant) / preset.fuelHeatCapacityJPerK,
+    dFuelTemp: fuelTempRate(preset, state),
     dCoolantTemp: (heatToCoolant - pumpRemoval) / preset.coolantHeatCapacityJPerK,
   };
 }

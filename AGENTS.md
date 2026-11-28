@@ -7,8 +7,9 @@ the product: AI layers are diagnostics on top of a deterministic solver, never a
 
 | Path | Contents |
 | :--- | :--- |
-| `src/engine/` | Pure-TypeScript physics: `rk4Solver.ts` (point kinetics + lumped thermal model), `gaussianPlume.ts` (dispersion, dose, IAEA zoning). No React, DOM, or Node imports allowed here. |
-| `src/data/` | `reactorPresets.json` is the single source of truth for every physics constant. |
+| `src/engine/` | Pure-TypeScript physics and inference: `rk4Solver.ts` (point kinetics + lumped thermal model), `gaussianPlume.ts` (dispersion, dose, IAEA zoning), `surrogateFeatures.ts` + `neuralPredictor.ts` (advisory MLP surrogate). No React, DOM, or Node imports allowed here. |
+| `src/data/` | `reactorPresets.json` is the single source of truth for every physics constant; `modelWeights.json` holds the trained surrogate weights. |
+| `ml-training/` | Offline training pipeline: `generate_dataset.ts` (dataset from the shipped solver) and `train_surrogate.py` (standard-library trainer). Generated output stays untracked. |
 | `docs/` | Long-form design documents in Indonesian. Read these before changing behaviour; they carry the rationale the code does not. |
 | `openspec/` | Local-only OpenSpec workspace (gitignored on purpose). See the workflow section. |
 | `.github/workflows/ci.yml` | Runs the test suite and the production build on every pull request. |
@@ -21,9 +22,13 @@ npm run dev       # dev server
 npm run build     # type-check both tsconfig projects, then build to dist/
 npm run test      # watch mode
 npm run test:run  # single run (what CI runs)
+npm run dataset   # rebuild the surrogate training dataset from the solver
+npm run train     # retrain the surrogate and rewrite src/data/modelWeights.json
 ```
 
-Node 20 or newer. `npm ci` is the reproducible install used by CI and the Docker build.
+Node 22.12 or newer (verified on Node 24; Vite 8 and Vitest 5 do not support Node 20). Python 3.13
+is needed only for `npm run train`; the application itself needs no Python. `npm ci` is the
+reproducible install used by CI and the Docker build.
 
 ## Rules that are not negotiable
 

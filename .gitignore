@@ -37,6 +37,10 @@ venv/
 *.pkl
 *.npz
 
+# Generated surrogate dataset and its build output
+ml-training/dataset.csv
+ml-training/.dist/
+
 # Desktop build (Tauri)
 src-tauri/target/
 

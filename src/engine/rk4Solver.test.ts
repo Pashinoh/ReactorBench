@@ -4,6 +4,7 @@ import {
   NOMINAL_CONTROLS,
   REACTOR_PRESETS,
   createInitialState,
+  fuelTempRate,
   simulate,
   step,
   totalReactivity,
@@ -131,6 +132,22 @@ describe('step size convergence', () => {
         const reference = Math.max(Math.abs(fine[index].thermalPowerW), 1);
         expect(Math.abs(coarse[index].thermalPowerW - fine[index].thermalPowerW) / reference).toBeLessThan(0.01);
       }
+    },
+    60_000,
+  );
+});
+
+describe('fuel temperature rate', () => {
+  it(
+    'matches the temperature change over one RK4 step within 1 percent',
+    () => {
+      const samples = simulate(PWR, PUMP_FAILED, { durationS: 5, sampleHz: 100 });
+      const state = samples[samples.length - 1];
+      const next = step(state, PWR, PUMP_FAILED, DEFAULT_SUB_STEP_S);
+      const rate = fuelTempRate(PWR, state);
+      const measured = (next.fuelTempC - state.fuelTempC) / DEFAULT_SUB_STEP_S;
+      expect(Math.abs(rate)).toBeGreaterThan(1);
+      expect(Math.abs(measured - rate) / Math.abs(rate)).toBeLessThan(0.01);
     },
     60_000,
   );

@@ -1,0 +1,76 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+*.tsbuildinfo
+vite.config.ts.timestamp-*
+.vite/
+stats.html
+*.tgz
+
+# Test and coverage output
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+blob-report/
+
+# Local tooling state (kept on the developer machine on purpose)
+.codegraph/
+openspec/
+.vercel/
+
+# Python tooling (ml-training)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+*.pt
+*.pth
+*.onnx
+*.pkl
+*.npz
+
+# Desktop build (Tauri)
+src-tauri/target/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.local
+
+# Editors and IDEs
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.code-workspace
+*.swp
+*.swo
+*~
+.history/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+ehthumbs.db
+
+# Merge and patch leftovers
+*.bak
+*.orig
+*.rej

@@ -1,0 +1,22 @@
+# Catatan Pembaruan Proyek (Updates)
+
+Folder ini berisi **catatan pembaruan** ReactorBench: apa yang sudah dikerjakan, keputusan teknis
+yang diambil, hasil verifikasinya, dan langkah berikutnya. Tujuannya satu — supaya siapa pun yang
+repo ini (manusia atau agent) bisa melanjutkan tanpa membaca ulang seluruh dokumen desain.
+
+## Konvensi
+
+* Satu file untuk satu pembaruan — format: `YYYY-MM-DD_<topik>.md`, contoh: `2026-11-28_hari-1-2.md`.
+* File ditulis dalam **bahasa Indonesia**, mengikuti gaya dokumen lain di `docs/`.
+* Setiap catatan memuat: status → apa yang berubah → keputusan → verifikasi → langkah berikutnya → risiko.
+* Penulis cukup menambahkan file baru; **jangan mengedit catatan lama** — catatan adalah log, bukan
+  dokumen hidup.
+* Requirement normative hidup di `openspec/specs/` (lokal, tidak di-commit), bukan di sini.
+  Folder ini adalah jembatan untuk manusia; rujukan requirement tetap ke OpenSpec.
+
+## Daftar Catatan
+
+| Tanggal | Topik | Ringkasan |
+| :--- | :--- | :--- |
+| 2026-11-28 | [Hari 1-2: Physics Core](2026-11-28_hari-1-2.md) | Scaffold npm, solver RK4 + lumped termal, Gaussian plume + zona IAEA, 29 test hijau, kalibrasi konstanta, AGENTS.md + CI |
+| 2026-11-28 | [Pin Versi Dependensi](2026-11-28_pin-versi-dependensi.md) | Semua dependensi disematkan ke versi stabil eksak; `npm ci` reproducible |

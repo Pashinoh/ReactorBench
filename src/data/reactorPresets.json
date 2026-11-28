@@ -1,0 +1,79 @@
+{
+  "_meta": {
+    "teachingCalibrated": true,
+    "note": "Teaching-calibrated constants, not a licensed reactor design. Every derived value follows the steady-state rules below; see design.md decision D3.",
+    "derivationRules": [
+      "Rule 1 (fuel balance): thermalPowerNominalW = coreHeatTransferWPerK * (initialFuelTempC - coolantNominalTempC)",
+      "Rule 2 (coolant balance): thermalPowerNominalW = pumpMassFlowKgPerS * coolantSpecificHeatJPerKgK * (coolantNominalTempC - coolantInletTempC)",
+      "Rule 3 (time constants): fuelHeatCapacityJPerK = tau_fuel * coreHeatTransferWPerK and coolantHeatCapacityJPerK = tau_coolant * coreHeatTransferWPerK, with tau_fuel = 3.6 s and tau_coolant = 16 s for MODERN_PWR and tau_fuel = 1.2 s and tau_coolant = 50 s for LEGACY_RBMK (compact SMR core versus 1000 MWe RBMK inventory)",
+      "coolantNominalTempC is the core outlet temperature and is kept below coolantBoilTempC so that the nominal state has zero void fraction"
+    ],
+    "units": {
+      "thermalPowerNominalW": "W",
+      "promptNeutronGenerationTimeS": "s",
+      "delayedNeutronFraction": "delta k/k",
+      "precursorDecayConstantPerS": "1/s",
+      "dopplerCoefficientPerC": "delta k/k per degC",
+      "voidCoefficientPerFullVoid": "delta k/k at full void",
+      "temperatures": "degC",
+      "coreHeatTransferWPerK": "W/K",
+      "fuelHeatCapacityJPerK": "J/K",
+      "coolantHeatCapacityJPerK": "J/K",
+      "pumpMassFlowKgPerS": "kg/s",
+      "coolantSpecificHeatJPerKgK": "J/kgK",
+      "rodReactivityAtFullInsertion": "delta k/k at full insertion"
+    }
+  },
+  "architectures": {
+    "MODERN_PWR": {
+      "id": "MODERN_PWR",
+      "label": "Modern PWR / SMR",
+      "thermalPowerNominalW": 3000000000,
+      "thermalToElectricEfficiency": 0.33,
+      "promptNeutronGenerationTimeS": 0.0001,
+      "delayedNeutronFraction": 0.0065,
+      "precursorDecayConstantPerS": 0.08,
+      "dopplerCoefficientPerC": -0.000025,
+      "voidCoefficientPerFullVoid": -0.02,
+      "initialFuelTempC": 650,
+      "coolantInletTempC": 290,
+      "coolantNominalTempC": 325,
+      "coolantBoilTempC": 335,
+      "coolantDryoutTempC": 435,
+      "coreDamageTempC": 2200,
+      "scramReactivity": -0.06,
+      "coreHeatTransferWPerK": 9230769.23076923,
+      "fuelHeatCapacityJPerK": 33230769.23076923,
+      "coolantHeatCapacityJPerK": 147692307.69230768,
+      "pumpMassFlowKgPerS": 20505.80998045044,
+      "coolantSpecificHeatJPerKgK": 4180,
+      "rodReactivityAtFullInsertion": -0.02,
+      "backgroundNeutronPowerW": 1000
+    },
+    "LEGACY_RBMK": {
+      "id": "LEGACY_RBMK",
+      "label": "Legacy RBMK",
+      "thermalPowerNominalW": 3000000000,
+      "thermalToElectricEfficiency": 0.33,
+      "promptNeutronGenerationTimeS": 0.0001,
+      "delayedNeutronFraction": 0.0065,
+      "precursorDecayConstantPerS": 0.08,
+      "dopplerCoefficientPerC": -0.000012,
+      "voidCoefficientPerFullVoid": 0.03,
+      "initialFuelTempC": 650,
+      "coolantInletTempC": 270,
+      "coolantNominalTempC": 280,
+      "coolantBoilTempC": 285,
+      "coolantDryoutTempC": 385,
+      "coreDamageTempC": 2200,
+      "scramReactivity": -0.04,
+      "coreHeatTransferWPerK": 8108108.108108108,
+      "fuelHeatCapacityJPerK": 9729729.72972973,
+      "coolantHeatCapacityJPerK": 405405405.40540541,
+      "pumpMassFlowKgPerS": 71770.33492822967,
+      "coolantSpecificHeatJPerKgK": 4180,
+      "rodReactivityAtFullInsertion": -0.02,
+      "backgroundNeutronPowerW": 1000
+    }
+  }
+}

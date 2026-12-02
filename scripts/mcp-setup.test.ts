@@ -5,10 +5,10 @@
  * CLI and checks what it prints or writes.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const PACKAGE_ROOT = process.cwd();
@@ -20,9 +20,28 @@ interface GeneratorResult {
   stderr: string;
 }
 
+// The generator refuses to run without a built server, and the build output is
+// gitignored, so the suite points it at a placeholder file instead of relying
+// on the build order of the test run.
+let placeholderServer: string;
+
+beforeAll(() => {
+  const root = mkdtempSync(join(tmpdir(), 'reactorbench-mcp-server-'));
+  placeholderServer = join(root, 'mcp-server', '.dist', 'index.js');
+  mkdirSync(dirname(placeholderServer), { recursive: true });
+  writeFileSync(placeholderServer, '');
+});
+
+afterAll(() => {
+  rmSync(dirname(dirname(dirname(placeholderServer))), { recursive: true, force: true });
+});
+
 function runGenerator(args: string[]): Promise<GeneratorResult> {
+  const withServerPath = args.includes('--server-path')
+    ? args
+    : [...args, '--server-path', placeholderServer];
   return new Promise((resolve) => {
-    const proc = spawn(process.execPath, [GENERATOR, ...args], {
+    const proc = spawn(process.execPath, [GENERATOR, ...withServerPath], {
       cwd: PACKAGE_ROOT,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -194,5 +213,25 @@ describe('missing build', () => {
     ]);
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('npm run mcp:build');
+  });
+
+  it('writes nothing when the server build is absent', async () => {
+    const root = join(tmpdir(), `reactorbench-mcp-missing-${process.pid}`);
+    rmSync(root, { recursive: true, force: true });
+    mkdirSync(join(root, '.config', 'opencode'), { recursive: true });
+
+    const result = await runGenerator([
+      '--write',
+      'opencode',
+      '--root',
+      root,
+      '--server-path',
+      join(root, 'missing', 'index.js'),
+    ]);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('npm run mcp:build');
+    expect(existsSync(join(root, '.config', 'opencode', 'opencode.json'))).toBe(false);
+    rmSync(root, { recursive: true, force: true });
   });
 });

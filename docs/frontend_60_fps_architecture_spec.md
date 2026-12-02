@@ -146,3 +146,27 @@ Tombol **`API KEY`** di bilah atas membuka modal teknis minimalis tanpa *brandin
 * **`ZERO-KEY DEMO` (*Default*):** Menggunakan diagnostik telemetri deterministik terkalibrasi sehingga juri dan pengunjung langsung dapat menguji fitur analisis tanpa konfigurasi apa pun.
 * **`GEMINI API (BYOK)`:** Menyediakan kolom input kunci Google Gemini (`AIzaSy...`) dan pilihan model (`gemini-2.5-flash` atau `gemini-2.5-pro`).
 * **Isolasi Keamanan Kredensial:** Kunci pengguna disimpan eksklusif di `sessionStorage` browser (otomatis terhapus saat tab ditutup), dikirim langsung ke `https://generativelanguage.googleapis.com` melalui `fetch` native, dan dilengkapi tombol **`CLEAR`** untuk menghapus kunci seketika.
+
+---
+
+## 7. Catatan Deviasi Implementasi (Milestone Hari 5-6, 2 Des 2026)
+
+Dokumen ini adalah sumber desain; kode yang berjalan boleh berbeda selama perbedaannya dicatat di sini. Implementasi milestone Hari 5-6 deviate pada titik berikut dan **hanya** pada titik berikut.
+
+| Poin dalam dokumen ini | Implementasi Hari 5-6 | Alasan |
+| :--- | :--- | :--- |
+| Tailwind CSS v4 + Zustand (§1, §4, §6.1) | **CSS custom properties + store tulis-tangan** (`src/store/useAppStore.ts`, ±40 baris `useSyncExternalStore`) | Aturan proyek: tidak ada dependensi runtime baru untuk beberapa baris kode. Token visual berupa delapan warna dan dua peran font — cukup satu blok CSS. Store yang dipakai hanya satu singleton mutable dengan snapshot bertrotas, bukan state global lintas fitur. |
+| Font `Inter` + `JetBrains Mono` (§1) | **Font stack platform** (`system-ui` + `ui-monospace`) | Menghindari permintaan jaringan, pengecualian CSP, dan *font swap* yang mengganggu target muat sub-detik. `font-variant-numeric: tabular-nums` tetap dipakai untuk kolom angka. |
+| Paket ikon eksternal (§6.1) | **SVG inline** di dalam komponen | Satu dependensi runtime tidak boleh ditambahkan untuk beberapa baris. |
+| Mikro-animasi berbasis data (§5) | **Belum diimplementasikan** | Milestone ini menghasilkan instrumen yang terbaca, bukan instrumen berdekorasi. Gradien termal, aliran pipa, dan partikel uap menyusul bila anggaran sprint tersisa. |
+| Mode `02 IMPACT & MAP` + `ImpactMapView.tsx` + ledger IPCC (§3, §6.1) | **Belum ada** | Mode tersebut adalah milestone Hari 7-8. Bilah atas hanya menampilkan `01 WORKBENCH`; tab `02 IMPACT & MAP` yang nonaktif sengaja tidak ditampilkan agar tidak menjanjikan layar yang belum ada. |
+| `SHARE` (`#/cfg=...`), `API KEY` (BYOK), `Grounded Safety Analyst` (§3) | **Belum ada** | Butuh `urlHashCodec.ts`, `geminiAdapter.ts`, dan `ByokModal.tsx`; milestone ini fokus pada kanvas, osiloskop, dan inspector. |
+| Gaya Zustand pada §4 ("Menyalin nilai readout ke Zustand store") | **Snapshot store yang sama** (`appStore.publish()` setiap 4 frame) | Mekanisme dan laju throttle identik; hanya implementasinya yang diganti. |
+
+Yang **tetap** sesuai dokumen ini dan sudah terimplementasi:
+
+* Simulasi fixed-step: 32 sub-step RK4 sebesar 0,5 ms per frame, waktu simulasi dari penghitung langkah, tanpa jam dinding.
+* Snapshot React bertrotas ±15 Hz (setiap 4 frame); kanvas osiloskop dimutasi langsung lewat `ref`, bukan lewat state React.
+* `Float32Array` ring buffer 180 titik per kanal.
+* Grid snapping 20 px, zoom berpusat kursor pada rentang $0.35\times$ hingga $2.2\times$, dan 5 blok inti dengan aturan sambungan port per media.
+* Verdict warna hanya berasal dari status solver; prediksi surrogate selalu ditampilkan bersama skor keyakinan dan OOD.

@@ -1,11 +1,11 @@
 # ReactorBench
 
 Modular nuclear reactor physics workbench: deterministic point-kinetics simulation, atmospheric
-dispersion and dose zoning, and (in later milestones) the 60 FPS workbench UI, the client-side
-neural surrogate, and the Gemini safety analyst.
+dispersion and dose zoning, a 60 FPS Mode 01 workbench, an advisory client-side neural surrogate,
+and a local MCP server that lets any AI agent drive the same solver.
 
-This repository currently contains the **physics core** (sprint days 1-2): the reactor solver, the
-Gaussian plume module, and their verification suites.
+The repository currently contains the **physics core** (sprint days 1-2), the **advisory surrogate**
+(days 3-4), and the **Mode 01 workbench plus the local MCP server** (days 5-6).
 
 ## Prerequisites
 
@@ -24,10 +24,17 @@ npm run test      # watch mode
 npm run test:run  # single run, used by CI and the Docker build
 npm run dataset   # rebuild the surrogate training dataset from the solver
 npm run train     # retrain the surrogate and rewrite src/data/modelWeights.json
+npm run mcp:build # build the local MCP server into mcp-server/.dist/
+npm run mcp       # run the built MCP server on stdio
+npm run mcp:setup # print or write the MCP client configuration
+npm run bundle:check # verify the production bundle stays under 250 KB gzipped
 ```
 
 `npm run dataset` and `npm run train` are the offline training pipeline. They are not needed to run
 or build the application: the trained weights are committed.
+
+`npm run mcp:build` is needed once before an agent can attach to the server, because every client
+configuration launches the compiled server with plain `node <absolute path>`.
 
 ## Engine modules
 
@@ -37,10 +44,55 @@ or build the application: the trained weights are committed.
 | `src/engine/gaussianPlume.ts` | Briggs dispersion curves for Pasquill-Gifford classes A-F, ground-level concentration, gamma cloud-shine dose rate, and IAEA hazard-zone classification. |
 | `src/engine/surrogateFeatures.ts` | The eight normalised surrogate inputs, shared by the dataset generator and the predictor so training and inference cannot drift apart. |
 | `src/engine/neuralPredictor.ts` | Pure-TypeScript forward pass of the offline-trained MLP: fuel temperature 10 seconds ahead, time to the damage threshold, a recommended rod insertion, plus the out-of-distribution score and confidence. |
+| `src/engine/reactorStatus.ts` | The solver-derived safety status (`nominal`, `caution`, `critical`) built from the preset thresholds. |
+| `src/engine/topologyEvaluator.ts` | The five-block catalogue, the medium-tagged port catalogue, the connection rules, the closed-loop detection, and the mapping from a topology to the solver inputs. |
 
 `src/data/reactorPresets.json` holds the `MODERN_PWR` and `LEGACY_RBMK` constant sets and is the
 single source of truth for the physics. `src/data/modelWeights.json` holds the trained surrogate
 (867 float32 parameters, under 25 KB).
+
+## The Mode 01 workbench
+
+The workbench is one screen: a top bar, a component dock with the five blocks, an infinite canvas
+with pan, cursor-centred zoom, 20 pixel grid snapping and port-to-port wiring, and a Smart
+Inspector that carries the contextual controls, four telemetry cells, a four-channel oscilloscope,
+and the Predictive Safety Guard.
+
+The render loop is fixed-step and wall-clock free. Every animation frame advances the solver by
+exactly 32 RK4 sub-steps of 0.5 ms, so one frame equals 16 ms of simulated time and a 60 FPS
+display plays the simulation at 1x. Simulation time comes from the step counter, never from a
+clock, so the trajectory is identical on every machine and matches the one the training pipeline
+produced. React receives a throttled snapshot about 15 times per second; the oscilloscope canvas
+is mutated through refs on every frame.
+
+A coolant loop that is not closed is not a special case in the physics: the topology maps to a
+pump flow of zero, which is exactly the pump-failure input the solver already had. The power grid
+is optional, and the inspector reports that no electricity is being delivered.
+
+## The local MCP server
+
+`mcp-server/` exposes the shipped solver to any standard MCP client — Claude Desktop, Claude Code,
+Cursor, VS Code, Windsurf, Gemini CLI, Antigravity, OpenCode, Codex CLI, Zed, Cline — over stdio,
+the transport every one of them supports. The optional Streamable HTTP mode serves the same tool
+surface on loopback for clients that are configured with a URL.
+
+The server exposes one resource and three tools:
+
+| Name | Kind | Purpose |
+| :--- | :--- | :--- |
+| `reactor://presets` | resource | The shipped constants of both architectures, with the derivation rules. |
+| `reactor_simulate` | read-only | A headless solver run: final state, observed extremes, stability verdict, solver status. |
+| `reactor_validate_surrogate` | read-only | The measured surrogate error against the exact solver over the same scenario distribution as the dataset, the constant-predictor baseline, and the budget verdict. |
+| `reactor_update_preset` | destructive | A guarded preset update: dry run by default, refuses a patch that breaks a steady-state rule, atomic write. |
+
+`npm run mcp:setup` prints the configuration block for every supported client, because the clients
+disagree on the file location, the key name, and the entry fields. `--write <client>` merges one
+block into that client's configuration file without touching unrelated settings.
+
+```bash
+npm run mcp:setup -- --print opencode
+npm run mcp:setup -- --write claude-desktop
+```
 
 ## The surrogate is advisory, the solver decides
 
@@ -95,3 +147,9 @@ concentration, dose-rate, and IAEA zoning behaviour. It also covers the surrogat
 shape and size, deterministic and finite inference, the out-of-distribution behaviour, the inference
 latency budget, and the accuracy of the ten-second fuel-temperature forecast against the exact
 0.5 ms solver over 100 held-out scenarios.
+
+The workbench and the MCP server are covered by the same suite: the status thresholds, the
+topology rules, the viewport and snapping maths, the frame budget of one animation frame, the
+wall-clock independence of the trajectory, the official MCP client attaching over stdio and over
+Streamable HTTP, and the generated configuration of every supported client. `npm run bundle:check`
+gzips the built assets and fails above 250 KB; CI runs it after the build.

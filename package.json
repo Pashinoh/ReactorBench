@@ -10,18 +10,27 @@
     "test": "vitest",
     "test:run": "vitest run",
     "dataset": "vite build --ssr ml-training/generate_dataset.ts --outDir ml-training/.dist --logLevel warn && node ml-training/.dist/generate_dataset.js > ml-training/dataset.csv",
-    "train": "py -3 ml-training/train_surrogate.py || python3 ml-training/train_surrogate.py"
+    "train": "py -3 ml-training/train_surrogate.py || python3 ml-training/train_surrogate.py",
+    "mcp:build": "vite build --ssr mcp-server/index.ts --outDir mcp-server/.dist --logLevel warn",
+    "mcp": "node mcp-server/.dist/index.js",
+    "mcp:setup": "node scripts/mcp-setup.mjs",
+    "bundle:check": "node scripts/check-bundle-size.mjs"
   },
   "dependencies": {
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/node": "2.1.2",
+    "@modelcontextprotocol/server": "2.4.0",
+    "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
     "typescript": "7.0.2",
     "vite": "8.4.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "zod": "4.6.7"
   }
 }

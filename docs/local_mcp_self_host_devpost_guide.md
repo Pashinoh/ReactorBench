@@ -10,29 +10,47 @@ Server MCP lokal berkomunikasi melalui protokol standar `stdio` dan dijalankan *
 
 ### 1.1. Daftar MCP Resources & Tools
 
+Server terdaftar dengan nama **`reactorbench`** (tanpa garis bawah, supaya parser kebijakan Gemini CLI yang memotong nama pada garis bawah pertama tidak kehilangan targetnya). Tool memakai awalan `reactor_` agar tidak bentrok dengan server MCP lain di mesin yang sama.
+
 | Tipe | Nama | Deskripsi & Validasi |
 | :--- | :--- | :--- |
-| **Resource** | `reactor://presets` | Membaca isi `src/data/reactorPresets.json` (konstanta PWR/SMR dan RBMK). |
-| **Resource** | `reactor://missions` | Membaca isi `src/data/missions.json` (daftar *Guided Missions* aktif). |
-| **Tool** | `update_reactor_preset` | Memperbarui konstanta fisika ($\alpha_v$, $\alpha_f$, $P_0$, $T_{\text{boil}}$) pada `reactorPresets.json` dengan validasi skema **Zod**. |
-| **Tool** | `run_headless_simulation` | Mengimpor `rk4Solver.ts` dan menjalankan simulasi *headless* selama $N$ detik untuk memastikan perubahan konstanta tidak menyebabkan instabilitas numerik (`NaN`). |
-| **Tool** | `validate_neural_surrogate` | Menguji `neuralPredictor.ts` terhadap hasil solver RK4 baru dan melaporkan nilai galat *MAE* secara instan. |
-| **Tool** | `upsert_guided_mission` | Menambah atau memodifikasi misi praktikum pada `src/data/missions.json`. |
+| **Resource** | `reactor://presets` | Membaca `src/data/reactorPresets.json`: konstanta `MODERN_PWR` dan `LEGACY_RBMK` beserta aturan penurunannya. |
+| **Tool** | `reactor_simulate` | Menjalankan solver RK4 *headless* selama durasi yang diminta: keadaan akhir, nilai ekstrem yang teramati, status solver, dan vonis kestabilan. Nilai non-finite dilaporkan sebagai *unstable* beserta kuantitas penyebabnya. **Read-only.** |
+| **Tool** | `reactor_validate_surrogate` | Membandingkan surrogate_commit dengan solver persis pada skenario berbiji tetap (sampler yang sama dengan generator dataset, termasuk penolakan skenario di luar envelope): MAE, *baseline* prediktor konstan, dan vonis terhadap anggaran akurasi (MAE < 35 °C **dan** MAE < 0,5 × baseline). **Read-only.** |
+| **Tool** | `reactor_update_preset` | Pembaruan konstanta preset secara terbimbing: patch berjamak (`{ "initialFuelTempC": 652 }`), *dry run* secara bawaan, **menolak** patch yang melanggar invarian *steady-state* (nama aturan disebut, berkas tidak diubah), penulisan atomik, dan respons menyebut perintah verifikasi `npm run test:run`. **Destructive.** |
 
-### 1.2. Konfigurasi Universal Klien MCP Lokal
+Instruksi server menyatakan bahwa solver RK4 deterministik adalah kebenaran fisika dan menentukan status keselamatan, sedangkan surrogate neural hanya memberi saran.
 
-Daftarkan konfigurasi standar berikut pada pengaturan MCP *agent* pilihan Anda (seperti **Antigravity**, **OpenCode**, atau klien MCP lainnya):
+### 1.2. Konfigurasi Klien MCP Lokal (dihasilkan per-klien)
 
-```json
-{
-  "mcpServers": {
-    "reactorbench-local": {
-      "command": "npx",
-      "args": ["tsx", "./mcp-server/index.ts"]
-    }
-  }
-}
+Klien MCP lokal **tidak** memakai satu blok JSON yang sama: mereka berbeda lokasi berkas, nama kunci, dan nama field entri. Karena itu konfigurasi dibuat per-klien oleh satu generator, bukan ditulis tangan.
+
+```bash
+npm run mcp:build                  # bangun server sekali (node mcp-server/.dist/index.js)
+npm run mcp:setup                  # cetak blok semua klien (tidak menulis berkas)
+npm run mcp:setup -- --print opencode
+npm run mcp:setup -- --write claude-desktop
 ```
+
+`--write <klien>` menggabungkan satu blok ke berkas konfigurasi klien itu **tanpa** mengubah pengaturan lain yang sudah ada di dalamnya. Bila build server belum ada, generator melaporkannya dan menyebut perintah build-nya, bukan menulis konfigurasi yang tidak bisa dijalankan.
+
+| Klien | Berkas konfigurasi | Kunci | Field entri proses lokal |
+| :--- | :--- | :--- | :--- |
+| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json` | `mcpServers` | `command`, `args`, `env` |
+| Claude Code | `.mcp.json` (proyek), `~/.claude.json` (pengguna) | `mcpServers` | `command`, `args`, `env` |
+| Cursor | `.cursor/mcp.json`, `~/.cursor/mcp.json` | `mcpServers` | `command`, `args`, `env`, `envFile` |
+| VS Code (Copilot) | `.vscode/mcp.json`, profil pengguna | `servers` (bentuk portabel `mcpServers` juga dibaca) | `type: "stdio"`, `command`, `args`, `cwd`, `env`, `envFile` |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json` | `mcpServers` | `command`, `args`, `env` |
+| Gemini CLI | `~/.gemini/settings.json`, `.gemini/settings.json` | `mcpServers` | `command`, `args`, `env`, `cwd`, `timeout` |
+| Antigravity | `~/.gemini/config/mcp_config.json`, `<workspace>/.agents/mcp_config.json` | `mcpServers` | `command`, `args`, `env` |
+| OpenCode | `~/.config/opencode/opencode.json`, `opencode.json` | `mcp.servers` | `type: "local"`, `command[]`, `cwd`, `environment`, `protocol: "legacy"` |
+| Codex CLI | `~/.codex/config.toml` | `mcp_servers.reactorbench` | `command`, `args`, `env`, `startup_timeout_sec` |
+| Zed | `~/.config/zed/settings.json` | `context_servers` | `command`, `args`, `env` |
+| Cline | `cline mcp add reactorbench -- <command>` | — | diisikan lewat CLI, bukan berkas |
+
+Semua entri lokal memanggil `node` dengan **path absolut** ke `mcp-server/.dist/index.js`: tidak ada `npx`, tidak ada `tsx`, dan tidak ada pemasangan jaringan saat klien disambungkan. Konfigurasi OpenCode memakai `protocol: "legacy"` supaya klien tidak menunggu *probe* revisi protokol terbaru sebelum jatuh ke *handshake* klasik.
+
+Mode opsional **Streamable HTTP** menyajikan antarmuka yang sama di `127.0.0.1` (default port 3000) untuk klien yang dikonfigurasi dengan URL; transport SSE yang sudah usang tidak ditawarkan.
 
 ---
 

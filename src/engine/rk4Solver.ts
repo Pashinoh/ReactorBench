@@ -11,6 +11,15 @@
 
 import presetsJson from '../data/reactorPresets.json';
 
+export interface StatusThresholds {
+  /** Fuel-temperature fraction of the damage threshold that raises the status to caution. */
+  cautionFuelTempFraction: number;
+  /** Fuel-temperature fraction of the damage threshold that raises the status to critical. */
+  criticalFuelTempFraction: number;
+  /** Positive excess reactivity that raises the status to caution. */
+  cautionReactivity: number;
+}
+
 export interface ReactorPreset {
   id: string;
   label: string;
@@ -29,12 +38,17 @@ export interface ReactorPreset {
   coreDamageTempC: number;
   scramReactivity: number;
   coreHeatTransferWPerK: number;
+  /** Lumped fuel time constant; fuelHeatCapacityJPerK = tauFuelS * coreHeatTransferWPerK. */
+  tauFuelS: number;
+  /** Lumped coolant time constant; coolantHeatCapacityJPerK = tauCoolantS * coreHeatTransferWPerK. */
+  tauCoolantS: number;
   fuelHeatCapacityJPerK: number;
   coolantHeatCapacityJPerK: number;
   pumpMassFlowKgPerS: number;
   coolantSpecificHeatJPerKgK: number;
   rodReactivityAtFullInsertion: number;
   backgroundNeutronPowerW: number;
+  statusThresholds: StatusThresholds;
 }
 
 export const REACTOR_PRESETS: Record<string, ReactorPreset> = presetsJson.architectures as Record<

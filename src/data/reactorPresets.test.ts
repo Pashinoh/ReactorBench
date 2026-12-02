@@ -19,6 +19,8 @@ const REQUIRED_CONSTANTS = [
   'coreDamageTempC',
   'scramReactivity',
   'coreHeatTransferWPerK',
+  'tauFuelS',
+  'tauCoolantS',
   'fuelHeatCapacityJPerK',
   'coolantHeatCapacityJPerK',
   'pumpMassFlowKgPerS',
@@ -60,14 +62,31 @@ describe('reactor presets', () => {
   });
 
   it('derives the heat capacities from the documented time constants', () => {
-    const expected: Record<string, { fuel: number; coolant: number }> = {
-      MODERN_PWR: { fuel: 3.6, coolant: 16 },
-      LEGACY_RBMK: { fuel: 1.2, coolant: 50 },
-    };
     for (const [id, preset] of architectures) {
-      const tau = expected[id];
-      expect(preset.fuelHeatCapacityJPerK / preset.coreHeatTransferWPerK, `${id} fuel time constant`).toBeCloseTo(tau.fuel, 10);
-      expect(preset.coolantHeatCapacityJPerK / preset.coreHeatTransferWPerK, `${id} coolant time constant`).toBeCloseTo(tau.coolant, 10);
+      expect(preset.tauFuelS, `${id} fuel time constant`).toBeGreaterThan(0);
+      expect(preset.tauCoolantS, `${id} coolant time constant`).toBeGreaterThan(0);
+      expect(preset.fuelHeatCapacityJPerK, `${id} fuel heat capacity`).toBeCloseTo(
+        preset.tauFuelS * preset.coreHeatTransferWPerK,
+        6,
+      );
+      expect(preset.coolantHeatCapacityJPerK, `${id} coolant heat capacity`).toBeCloseTo(
+        preset.tauCoolantS * preset.coreHeatTransferWPerK,
+        6,
+      );
+    }
+  });
+
+  it('documents usable status thresholds for every architecture', () => {
+    for (const [id, preset] of architectures) {
+      const thresholds = preset.statusThresholds;
+      expect(Number.isFinite(thresholds.cautionFuelTempFraction), `${id} caution fuel fraction`).toBe(true);
+      expect(Number.isFinite(thresholds.criticalFuelTempFraction), `${id} critical fuel fraction`).toBe(true);
+      expect(Number.isFinite(thresholds.cautionReactivity), `${id} caution reactivity`).toBe(true);
+      expect(thresholds.cautionFuelTempFraction).toBeGreaterThan(0);
+      expect(thresholds.cautionFuelTempFraction).toBeLessThan(thresholds.criticalFuelTempFraction);
+      expect(thresholds.criticalFuelTempFraction).toBeLessThanOrEqual(1);
+      expect(thresholds.cautionReactivity).toBeGreaterThan(0);
+      expect(thresholds.cautionReactivity).toBeLessThan(preset.delayedNeutronFraction);
     }
   });
 });

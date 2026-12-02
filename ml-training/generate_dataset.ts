@@ -13,7 +13,6 @@
 import {
   REACTOR_PRESETS,
   createInitialState,
-  fuelTempRate,
   step,
   voidFraction,
   type Controls,
@@ -21,17 +20,24 @@ import {
   type ReactorState,
 } from '../src/engine/rk4Solver';
 import {
-  SURROGATE_ENVELOPE,
   SURROGATE_FEATURE_NAMES,
   SURROGATE_LABEL_HORIZON_S,
   SURROGATE_THRESHOLD_HORIZON_S,
   surrogateFeatures,
 } from '../src/engine/surrogateFeatures';
+import {
+  SURROGATE_SUB_STEP_S,
+  drawSurrogateControls,
+  drawSurrogatePreConditionS,
+  integrateState,
+  insideEnvelope,
+  mulberry32,
+} from '../src/engine/surrogateScenarios';
 
 declare const process: { argv: string[]; stdout: { write(chunk: string): boolean } };
 
 /** Sub-step used while generating labels; the acceptance test uses the exact 0.5 ms solver. */
-const SUB_STEP_S = 0.001;
+const SUB_STEP_S = SURROGATE_SUB_STEP_S;
 const DEFAULT_SCENARIOS = 5000;
 const DEFAULT_SEED = 20261128;
 
@@ -46,17 +52,6 @@ function readNumberArg(name: string, fallback: number): number {
   return Number.isFinite(value) ? value : fallback;
 }
 
-/** Deterministic PRNG: the dataset must be reproducible from its seed alone. */
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 function clamp(value: number, low: number, high: number): number {
   return Math.min(high, Math.max(low, value));
 }
@@ -67,20 +62,6 @@ function optimalRodInsertion(preset: ReactorPreset, state: ReactorState, control
   const voidTerm = preset.voidCoefficientPerFullVoid * voidFraction(preset, state.coolantTempC);
   const scram = controls.scram ? preset.scramReactivity : 0;
   return clamp(-(doppler + voidTerm + scram) / preset.rodReactivityAtFullInsertion, 0, 1);
-}
-
-function integrate(
-  preset: ReactorPreset,
-  controls: Controls,
-  state: ReactorState,
-  durationS: number,
-): ReactorState {
-  const steps = Math.round(durationS / SUB_STEP_S);
-  let current = state;
-  for (let index = 0; index < steps; index += 1) {
-    current = step(current, preset, controls, SUB_STEP_S);
-  }
-  return current;
 }
 
 interface Labels {
@@ -116,23 +97,18 @@ interface Sample {
  * the reactor subcritical from t=0, so almost every sample would be a collapsed
  * core. The mixture keeps a broad spread while still covering power excursions.
  */
-function drawControls(random: () => number): Controls {
-  const rodInsertion = random() < 0.5 ? random() : random() * 0.2;
-  const pumpFlowMultiplier = random() < 0.6 ? 0.4 + random() * 0.6 : random() * 0.4;
-  return { rodInsertion, pumpFlowMultiplier, scram: random() < 0.03 };
-}
-
-/** Half the scenarios are sampled inside the fast transient, half after it. */
-function drawPreConditionS(random: () => number): number {
-  return random() < 0.5 ? random() * 2 : random() * 60;
-}
-
 function buildSample(
   preset: ReactorPreset,
   controls: Controls,
   preConditionS: number,
 ): { sample: Sample; insideEnvelope: boolean } {
-  const conditioned = integrate(preset, controls, createInitialState(preset), preConditionS);
+  const conditioned = integrateState(
+    preset,
+    controls,
+    createInitialState(preset),
+    preConditionS,
+    SUB_STEP_S,
+  );
   const labels = labelTrajectory(preset, controls, conditioned);
   const sample: Sample = {
     features: surrogateFeatures(preset, conditioned, controls),
@@ -140,13 +116,8 @@ function buildSample(
     timeToThresholdSec: labels.timeToThresholdSec,
     optimalRodInsertion: optimalRodInsertion(preset, conditioned, controls),
   };
-  const insideEnvelope =
-    conditioned.fuelTempC <= SURROGATE_ENVELOPE.maxFuelTempFraction * preset.coreDamageTempC &&
-    Math.abs(fuelTempRate(preset, conditioned)) <= SURROGATE_ENVELOPE.maxFuelTempRateCPerS &&
-    conditioned.thermalPowerW <=
-      SURROGATE_ENVELOPE.maxPowerFactor * preset.thermalPowerNominalW &&
-    labels.fuelTemp10sC < preset.coreDamageTempC;
-  return { sample, insideEnvelope };
+  const accepted = insideEnvelope(preset, conditioned, labels.fuelTemp10sC);
+  return { sample, insideEnvelope: accepted };
 }
 
 function percentile(sorted: number[], fraction: number): number {
@@ -181,8 +152,8 @@ function main(): void {
   while (rows.length < scenarioCount) {
     attempts += 1;
     const preset = presets[random() < 0.5 ? 0 : 1];
-    const controls = drawControls(random);
-    const preConditionS = drawPreConditionS(random);
+    const controls = drawSurrogateControls(random);
+    const preConditionS = drawSurrogatePreConditionS(random);
     const { sample, insideEnvelope } = buildSample(preset, controls, preConditionS);
     if (!insideEnvelope) {
       rejected += 1;

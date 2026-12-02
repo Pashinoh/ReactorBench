@@ -21,3 +21,4 @@ repo ini (manusia atau agent) bisa melanjutkan tanpa membaca ulang seluruh dokum
 | 2026-11-28 | [Hari 1-2: Physics Core](2026-11-28_hari-1-2.md) | Scaffold npm, solver RK4 + lumped termal, Gaussian plume + zona IAEA, 29 test hijau, kalibrasi konstanta, AGENTS.md + CI |
 | 2026-11-28 | [Pin Versi Dependensi](2026-11-28_pin-versi-dependensi.md) | Semua dependensi disematkan ke versi stabil eksak; `npm ci` reproducible |
 | 2026-11-29 | [Hari 3-4: Neural Surrogate](2026-11-29_hari-3-4.md) | Surrogate MLP 867 parameter (tanpa dependensi baru), dataset dari solver, OOD detector, CI Node 24 |
+| 2026-12-02 | [Hari 5-6: Workbench & MCP Lokal](2026-12-02_hari-5-6.md) | Kanvas 5 blok + osiloskop 60 FPS + Smart Inspector (verdict solver & advisory surrogate), MCP server lokal stdio/HTTP + generator konfigurasi 11 klien |

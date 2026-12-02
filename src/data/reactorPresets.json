@@ -5,8 +5,9 @@
     "derivationRules": [
       "Rule 1 (fuel balance): thermalPowerNominalW = coreHeatTransferWPerK * (initialFuelTempC - coolantNominalTempC)",
       "Rule 2 (coolant balance): thermalPowerNominalW = pumpMassFlowKgPerS * coolantSpecificHeatJPerKgK * (coolantNominalTempC - coolantInletTempC)",
-      "Rule 3 (time constants): fuelHeatCapacityJPerK = tau_fuel * coreHeatTransferWPerK and coolantHeatCapacityJPerK = tau_coolant * coreHeatTransferWPerK, with tau_fuel = 3.6 s and tau_coolant = 16 s for MODERN_PWR and tau_fuel = 1.2 s and tau_coolant = 50 s for LEGACY_RBMK (compact SMR core versus 1000 MWe RBMK inventory)",
-      "coolantNominalTempC is the core outlet temperature and is kept below coolantBoilTempC so that the nominal state has zero void fraction"
+      "Rule 3 (time constants): fuelHeatCapacityJPerK = tauFuelS * coreHeatTransferWPerK and coolantHeatCapacityJPerK = tauCoolantS * coreHeatTransferWPerK, with tauFuelS = 3.6 s and tauCoolantS = 16 s for MODERN_PWR and tauFuelS = 1.2 s and tauCoolantS = 50 s for LEGACY_RBMK (compact SMR core versus 1000 MWe RBMK inventory)",
+      "coolantNominalTempC is the core outlet temperature and is kept below coolantBoilTempC so that the nominal state has zero void fraction",
+      "Rule 4 (status thresholds): cautionFuelTempFraction and criticalFuelTempFraction are fractions of coreDamageTempC, criticalFuelTempFraction equals the 0.8 limit of the surrogate operating envelope, and cautionReactivity is the positive excess reactivity just below the delayed-neutron fraction, where the prompt response starts to dominate"
     ],
     "units": {
       "thermalPowerNominalW": "W",
@@ -17,11 +18,16 @@
       "voidCoefficientPerFullVoid": "delta k/k at full void",
       "temperatures": "degC",
       "coreHeatTransferWPerK": "W/K",
+      "tauFuelS": "s",
+      "tauCoolantS": "s",
       "fuelHeatCapacityJPerK": "J/K",
       "coolantHeatCapacityJPerK": "J/K",
       "pumpMassFlowKgPerS": "kg/s",
       "coolantSpecificHeatJPerKgK": "J/kgK",
-      "rodReactivityAtFullInsertion": "delta k/k at full insertion"
+      "rodReactivityAtFullInsertion": "delta k/k at full insertion",
+      "statusThresholds.cautionFuelTempFraction": "fraction of coreDamageTempC",
+      "statusThresholds.criticalFuelTempFraction": "fraction of coreDamageTempC",
+      "statusThresholds.cautionReactivity": "delta k/k"
     }
   },
   "architectures": {
@@ -43,12 +49,19 @@
       "coreDamageTempC": 2200,
       "scramReactivity": -0.06,
       "coreHeatTransferWPerK": 9230769.23076923,
+      "tauFuelS": 3.6,
+      "tauCoolantS": 16,
       "fuelHeatCapacityJPerK": 33230769.23076923,
       "coolantHeatCapacityJPerK": 147692307.69230768,
       "pumpMassFlowKgPerS": 20505.80998045044,
       "coolantSpecificHeatJPerKgK": 4180,
       "rodReactivityAtFullInsertion": -0.02,
-      "backgroundNeutronPowerW": 1000
+      "backgroundNeutronPowerW": 1000,
+      "statusThresholds": {
+        "cautionFuelTempFraction": 0.5,
+        "criticalFuelTempFraction": 0.8,
+        "cautionReactivity": 0.005
+      }
     },
     "LEGACY_RBMK": {
       "id": "LEGACY_RBMK",
@@ -68,12 +81,19 @@
       "coreDamageTempC": 2200,
       "scramReactivity": -0.04,
       "coreHeatTransferWPerK": 8108108.108108108,
+      "tauFuelS": 1.2,
+      "tauCoolantS": 50,
       "fuelHeatCapacityJPerK": 9729729.72972973,
       "coolantHeatCapacityJPerK": 405405405.40540541,
       "pumpMassFlowKgPerS": 71770.33492822967,
       "coolantSpecificHeatJPerKgK": 4180,
       "rodReactivityAtFullInsertion": -0.02,
-      "backgroundNeutronPowerW": 1000
+      "backgroundNeutronPowerW": 1000,
+      "statusThresholds": {
+        "cautionFuelTempFraction": 0.5,
+        "criticalFuelTempFraction": 0.8,
+        "cautionReactivity": 0.005
+      }
     }
   }
 }

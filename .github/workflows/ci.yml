@@ -29,3 +29,6 @@ jobs:
 
       - name: Build production bundle
         run: npm run build
+
+      - name: Check bundle budget
+        run: npm run bundle:check

@@ -22,6 +22,9 @@ blob-report/
 openspec/
 .vercel/
 
+# MCP server build output
+mcp-server/.dist/
+
 # Python tooling (ml-training)
 __pycache__/
 *.py[cod]

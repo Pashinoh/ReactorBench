@@ -7,8 +7,12 @@ the product: AI layers are diagnostics on top of a deterministic solver, never a
 
 | Path | Contents |
 | :--- | :--- |
-| `src/engine/` | Pure-TypeScript physics and inference: `rk4Solver.ts` (point kinetics + lumped thermal model), `gaussianPlume.ts` (dispersion, dose, IAEA zoning), `surrogateFeatures.ts` + `neuralPredictor.ts` (advisory MLP surrogate). No React, DOM, or Node imports allowed here. |
+| `src/engine/` | Pure-TypeScript physics and inference: `rk4Solver.ts` (point kinetics + lumped thermal model), `gaussianPlume.ts` (dispersion, dose, IAEA zoning), `surrogateFeatures.ts` + `neuralPredictor.ts` (advisory MLP surrogate), `surrogateScenarios.ts` (scenario sampling shared by the dataset generator and the MCP validation tool), `reactorStatus.ts` + `topologyEvaluator.ts` (solver verdict and workbench topology). No React, DOM, or Node imports allowed here. |
 | `src/data/` | `reactorPresets.json` is the single source of truth for every physics constant; `modelWeights.json` holds the trained surrogate weights. |
+| `src/store/` | Workbench runtime outside the engine: `useAppStore.ts` (mutable store with a throttled React snapshot), `simulation.ts` (fixed-step frame advance), `physicsBuffer.ts` (Float32Array ring buffer), `viewport.ts` (pan/zoom math). |
+| `src/components/` | Mode 01 workbench UI: top bar, component dock, infinite canvas, Smart Inspector, oscilloscope canvas. |
+| `mcp-server/` | Local MCP server for AI agents: stdio transport by default, optional Streamable HTTP on loopback. It imports `src/engine/*` and `src/data/*` directly and is never imported from `src/`, so it stays out of the web bundle. |
+| `scripts/` | `mcp-setup.mjs` (per-client MCP configuration generator) and `check-bundle-size.mjs` (the 250 KB gzip budget guard). |
 | `ml-training/` | Offline training pipeline: `generate_dataset.ts` (dataset from the shipped solver) and `train_surrogate.py` (standard-library trainer). Generated output stays untracked. |
 | `docs/` | Long-form design documents in Indonesian. Read these before changing behaviour; they carry the rationale the code does not. |
 | `openspec/` | Local-only OpenSpec workspace (gitignored on purpose). See the workflow section. |
@@ -24,6 +28,10 @@ npm run test      # watch mode
 npm run test:run  # single run (what CI runs)
 npm run dataset   # rebuild the surrogate training dataset from the solver
 npm run train     # retrain the surrogate and rewrite src/data/modelWeights.json
+npm run mcp:build # build the local MCP server into mcp-server/.dist/
+npm run mcp       # run the built MCP server on stdio
+npm run mcp:setup # print or write the MCP client configuration
+npm run bundle:check # verify the production bundle stays under 250 KB gzipped
 ```
 
 Node 22.12 or newer (verified on Node 24; Vite 8 and Vitest 5 do not support Node 20). Python 3.13
@@ -54,6 +62,11 @@ reproducible install used by CI and the Docker build.
    `grep -rn "AIza" .` before any release.
 7. **Scope discipline.** The product shape is 5 blocks, 2 modes, 1 inspector. New UI surfaces need a
    reason tied to one of them.
+8. **The MCP server is a developer tool.** It speaks stdio by default, binds its optional HTTP
+   transport to loopback, is never imported from `src/`, and treats a preset write as a dry run
+   unless the agent explicitly applies it.
+9. **The render loop is fixed-step and wall-clock free.** Simulation time comes from the step
+   counter, React receives a throttled snapshot, and per-frame drawing mutates the DOM through refs.
 
 ## Testing expectations
 

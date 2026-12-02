@@ -1,0 +1,260 @@
+/**
+ * Block graph of the five-block workbench.
+ *
+ * Pure TypeScript: the canvas asks this module what the graph means, and the
+ * answer is the solver's input. No physics lives here, and an open thermal
+ * loop maps onto the pump-failure input the solver already understands.
+ */
+
+import type { Controls } from './rk4Solver';
+
+export type BlockKind = 'reactor-core' | 'control-rods' | 'coolant-pump' | 'heat-sink' | 'power-grid';
+export type PortMedium = 'coolant' | 'steam' | 'control';
+
+export interface PortSpec {
+  id: string;
+  label: string;
+  medium: PortMedium;
+  direction: 'in' | 'out';
+}
+
+export interface BlockSpec {
+  kind: BlockKind;
+  label: string;
+  summary: string;
+  ports: PortSpec[];
+}
+
+export const BLOCK_SPECS: readonly BlockSpec[] = [
+  {
+    kind: 'reactor-core',
+    label: 'Reactor Core',
+    summary: 'Point kinetics with lumped fuel and coolant.',
+    ports: [
+      { id: 'coolant-out', label: 'Coolant out', medium: 'coolant', direction: 'out' },
+      { id: 'steam-out', label: 'Steam out', medium: 'steam', direction: 'out' },
+      { id: 'coolant-in', label: 'Coolant in', medium: 'coolant', direction: 'in' },
+      { id: 'rod-drive', label: 'Rod drive', medium: 'control', direction: 'in' },
+    ],
+  },
+  {
+    kind: 'control-rods',
+    label: 'Control Rods',
+    summary: "Sets the core's negative reactivity.",
+    ports: [{ id: 'rod-drive', label: 'Rod drive', medium: 'control', direction: 'out' }],
+  },
+  {
+    kind: 'coolant-pump',
+    label: 'Coolant Pump',
+    summary: 'Moves coolant back into the core.',
+    ports: [
+      { id: 'discharge', label: 'Discharge', medium: 'coolant', direction: 'out' },
+      { id: 'suction', label: 'Suction', medium: 'coolant', direction: 'in' },
+    ],
+  },
+  {
+    kind: 'heat-sink',
+    label: 'Heat Sink',
+    summary: 'Dumps coolant heat to the environment.',
+    ports: [
+      { id: 'cold-out', label: 'Cold out', medium: 'coolant', direction: 'out' },
+      { id: 'hot-in', label: 'Hot in', medium: 'coolant', direction: 'in' },
+    ],
+  },
+  {
+    kind: 'power-grid',
+    label: 'Power Grid',
+    summary: 'Takes the steam and delivers electricity.',
+    ports: [{ id: 'steam-in', label: 'Steam in', medium: 'steam', direction: 'in' }],
+  },
+];
+
+export function blockSpec(kind: BlockKind): BlockSpec {
+  const spec = BLOCK_SPECS.find((candidate) => candidate.kind === kind);
+  if (!spec) throw new Error(`unknown block kind: ${kind}`);
+  return spec;
+}
+
+export interface PlacedBlock {
+  id: string;
+  kind: BlockKind;
+  x: number;
+  y: number;
+}
+
+export interface PortRef {
+  blockId: string;
+  portId: string;
+}
+
+export interface Connection {
+  from: PortRef;
+  to: PortRef;
+}
+
+export type TopologyProblemCode =
+  | 'unknown-block'
+  | 'unknown-port'
+  | 'self-connection'
+  | 'media-mismatch'
+  | 'duplicate-connection'
+  | 'port-occupied';
+
+export interface TopologyProblem {
+  code: TopologyProblemCode;
+  message: string;
+  from: PortRef;
+  to: PortRef;
+}
+
+export function findBlock(placed: PlacedBlock[], blockId: string): PlacedBlock | undefined {
+  return placed.find((block) => block.id === blockId);
+}
+
+export function portSpecOf(block: PlacedBlock, portId: string): PortSpec | undefined {
+  return blockSpec(block.kind).ports.find((port) => port.id === portId);
+}
+
+function sameRef(a: PortRef, b: PortRef): boolean {
+  return a.blockId === b.blockId && a.portId === b.portId;
+}
+
+function sameEndpoints(connection: Connection, from: PortRef, to: PortRef): boolean {
+  return sameRef(connection.from, from) && sameRef(connection.to, to);
+}
+
+export function isPortOccupied(connections: Connection[], ref: PortRef): boolean {
+  return connections.some(
+    (connection) => sameRef(connection.from, ref) || sameRef(connection.to, ref),
+  );
+}
+
+/**
+ * Why a connection is refused, or null when it is allowed.
+ *
+ * The checks run from the most specific reason to the least specific one, so a
+ * repeated connection reports the duplicate instead of the occupied port.
+ */
+export function checkConnection(
+  placed: PlacedBlock[],
+  connections: Connection[],
+  from: PortRef,
+  to: PortRef,
+): TopologyProblem | null {
+  const reject = (code: TopologyProblemCode, message: string): TopologyProblem => ({
+    code,
+    message,
+    from,
+    to,
+  });
+
+  if (from.blockId === to.blockId) {
+    return reject('self-connection', 'A block cannot be wired to itself.');
+  }
+
+  const fromBlock = findBlock(placed, from.blockId);
+  const toBlock = findBlock(placed, to.blockId);
+  if (!fromBlock || !toBlock) {
+    return reject('unknown-block', 'One of the blocks is no longer on the canvas.');
+  }
+
+  const fromPort = portSpecOf(fromBlock, from.portId);
+  const toPort = portSpecOf(toBlock, to.portId);
+  if (!fromPort || !toPort) {
+    return reject('unknown-port', 'One of the ports does not exist on that block.');
+  }
+
+  if (fromPort.medium !== toPort.medium) {
+    return reject(
+      'media-mismatch',
+      `${fromPort.label} carries ${fromPort.medium}, ${toPort.label} carries ${toPort.medium}.`,
+    );
+  }
+
+  if (connections.some((connection) => sameEndpoints(connection, from, to))) {
+    return reject('duplicate-connection', 'These two ports are already wired together.');
+  }
+
+  if (isPortOccupied(connections, from) || isPortOccupied(connections, to)) {
+    return reject('port-occupied', 'A port takes one cable only.');
+  }
+
+  return null;
+}
+
+function linkExists(
+  placed: PlacedBlock[],
+  connections: Connection[],
+  from: { kind: BlockKind; portId: string },
+  to: { kind: BlockKind; portId: string },
+): boolean {
+  const fromBlock = placed.find((block) => block.kind === from.kind);
+  const toBlock = placed.find((block) => block.kind === to.kind);
+  if (!fromBlock || !toBlock) return false;
+  return connections.some(
+    (connection) =>
+      connection.from.blockId === fromBlock.id &&
+      connection.from.portId === from.portId &&
+      connection.to.blockId === toBlock.id &&
+      connection.to.portId === to.portId,
+  );
+}
+
+export interface TopologyEvaluation {
+  /** True only for the directed cycle core to heat sink to pump to core. */
+  closedCoolantLoop: boolean;
+  /** Block ids of the closed loop in flow order; empty while the loop is open. */
+  coolantCycle: string[];
+  /** True when the core feeds the power grid through the steam port. */
+  gridConnected: boolean;
+  /** True when the rod drive is wired to the core. */
+  rodControlConnected: boolean;
+  /** Pump flow the topology alone allows: 1 for a closed loop, 0 for an open one. */
+  basePumpFlowMultiplier: number;
+}
+
+export function evaluateTopology(placed: PlacedBlock[], connections: Connection[]): TopologyEvaluation {
+  const closedCoolantLoop =
+    linkExists(placed, connections, { kind: 'reactor-core', portId: 'coolant-out' }, { kind: 'heat-sink', portId: 'hot-in' }) &&
+    linkExists(placed, connections, { kind: 'heat-sink', portId: 'cold-out' }, { kind: 'coolant-pump', portId: 'suction' }) &&
+    linkExists(placed, connections, { kind: 'coolant-pump', portId: 'discharge' }, { kind: 'reactor-core', portId: 'coolant-in' });
+
+  const core = placed.find((block) => block.kind === 'reactor-core');
+  const sink = placed.find((block) => block.kind === 'heat-sink');
+  const pump = placed.find((block) => block.kind === 'coolant-pump');
+
+  return {
+    closedCoolantLoop,
+    coolantCycle: closedCoolantLoop && core && sink && pump ? [core.id, sink.id, pump.id] : [],
+    gridConnected: linkExists(placed, connections, { kind: 'reactor-core', portId: 'steam-out' }, { kind: 'power-grid', portId: 'steam-in' }),
+    rodControlConnected: linkExists(placed, connections, { kind: 'control-rods', portId: 'rod-drive' }, { kind: 'reactor-core', portId: 'rod-drive' }),
+    basePumpFlowMultiplier: closedCoolantLoop ? 1 : 0,
+  };
+}
+
+export interface UserControls {
+  /** 0 = rods withdrawn, 1 = fully inserted. */
+  rodInsertion: number;
+  /** 0 = pump stopped, 1 = nominal flow. */
+  pumpFlowMultiplier: number;
+  scram: boolean;
+  /** Injected fault: the pump stops regardless of the topology. */
+  pumpFailed: boolean;
+  /** Injected fault: the heat sink is cut out of the loop. */
+  heatSinkDisconnected: boolean;
+}
+
+/**
+ * Solver input for the current topology and the operator's controls.
+ *
+ * An open thermal loop and a disconnected heat sink both mean that no coolant
+ * leaves the system, which is exactly the pump-failure input of the solver.
+ */
+export function solverControls(topology: TopologyEvaluation, user: UserControls): Controls {
+  const coolantLost = user.pumpFailed || user.heatSinkDisconnected || !topology.closedCoolantLoop;
+  return {
+    rodInsertion: topology.rodControlConnected ? user.rodInsertion : 0,
+    pumpFlowMultiplier: coolantLost ? 0 : user.pumpFlowMultiplier,
+    scram: user.scram,
+  };
+}

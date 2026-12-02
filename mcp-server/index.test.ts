@@ -21,9 +21,12 @@ const REPO_PRESET_PATH = join(PACKAGE_ROOT, 'src', 'data', 'reactorPresets.json'
 
 async function buildServer(): Promise<void> {
   await new Promise<void>((resolve, reject) => {
-    const proc = spawn('npm', ['run', 'mcp:build'], {
+    // npm is a shell script on Windows, so it needs a shell there to run.
+    const isWindows = process.platform === 'win32';
+    const proc = spawn(isWindows ? 'npm.cmd' : 'npm', ['run', 'mcp:build'], {
       cwd: PACKAGE_ROOT,
       stdio: ['ignore', 'pipe', 'pipe'],
+      shell: isWindows,
     });
     let output = '';
     proc.stdout.on('data', (chunk) => (output += chunk.toString()));

@@ -15,6 +15,7 @@ import {
   type ReactorState,
 } from '../engine/rk4Solver';
 import { reactorStatus, type SafetyStatus } from '../engine/reactorStatus';
+import { DEFAULT_RELEASE_SCENARIO, type PlumeScenario } from '../engine/plumeField';
 import {
   checkConnection,
   evaluateTopology,
@@ -32,6 +33,9 @@ import { snapToGrid } from './viewport';
 /** React sees a new snapshot every fourth frame, about 15 times per second. */
 export const SNAPSHOT_INTERVAL_FRAMES = 4;
 
+/** The two work modes of the application. */
+export type WorkMode = 'workbench' | 'impact';
+
 export interface Telemetry {
   timeS: number;
   fuelTempC: number;
@@ -44,6 +48,8 @@ export interface Telemetry {
 
 export interface AppSnapshot {
   presetId: string;
+  mode: WorkMode;
+  scenario: PlumeScenario;
   status: SafetyStatus;
   prediction: SurrogatePrediction | null;
   telemetry: Telemetry;
@@ -95,6 +101,8 @@ class WorkbenchStore {
   private selectedBlockId: string | null = null;
   private paused = false;
   private fps = 0;
+  private mode: WorkMode = 'workbench';
+  private scenario: PlumeScenario = { ...DEFAULT_RELEASE_SCENARIO };
 
   private readonly buffer = new TelemetryBuffer();
   private readonly listeners = new Set<() => void>();
@@ -109,6 +117,8 @@ class WorkbenchStore {
   private buildSnapshot(): AppSnapshot {
     return {
       presetId: this.presetId,
+      mode: this.mode,
+      scenario: { ...this.scenario },
       status: reactorStatus(this.preset, this.state),
       prediction: this.prediction,
       telemetry: {
@@ -241,6 +251,17 @@ class WorkbenchStore {
 
   togglePause = (): void => {
     this.paused = !this.paused;
+    this.publish();
+  };
+
+  setMode = (mode: WorkMode): void => {
+    if (this.mode === mode) return;
+    this.mode = mode;
+    this.publish();
+  };
+
+  updateScenario = (patch: Partial<PlumeScenario>): void => {
+    this.scenario = { ...this.scenario, ...patch };
     this.publish();
   };
 

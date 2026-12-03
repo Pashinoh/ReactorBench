@@ -83,6 +83,25 @@ body,
   flex-direction: column;
 }
 
+/* Mode 02 hides the inspector so the map can use the full width. */
+.app--impact {
+  grid-template-columns: 1fr;
+}
+
+.app--impact .inspector-zone {
+  display: none;
+}
+
+.view-layer {
+  display: none;
+  position: absolute;
+  inset: 0;
+}
+
+.view-layer--active {
+  display: block;
+}
+
 /* Top bar -------------------------------------------------------------- */
 
 .top-bar {
@@ -118,8 +137,29 @@ body,
   color: var(--text-steel);
 }
 
-.top-bar__mode__label {
+.mode-button {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 0 0 3px 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: var(--text-steel);
+  cursor: pointer;
+}
+
+.mode-button:hover {
   color: var(--text-offwhite);
+}
+
+.mode-button--active {
+  color: var(--text-offwhite);
+  border-bottom-color: var(--accent-tactical);
+}
+
+.mode-button:focus-visible {
+  outline: 2px solid var(--accent-tactical);
+  outline-offset: 2px;
 }
 
 .top-bar__section {
@@ -643,4 +683,57 @@ canvas.scope-canvas {
 
 .block-remove:hover {
   background: #dc2626;
+}
+
+/* Micro-animations -------------------------------------------------------- */
+
+.connection-path--flow {
+  stroke-dasharray: 6 4;
+  animation-name: pipe-flow;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes pipe-flow {
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+
+.core-thermal__value {
+  fill: var(--text-offwhite);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.core-rod {
+  fill: var(--bg-obsidian);
+  stroke: var(--border-hairline);
+  stroke-width: 1;
+}
+
+.bubble {
+  fill: var(--medium-steam);
+  opacity: 0.85;
+  pointer-events: none;
+  animation: bubble-rise 2.6s linear infinite;
+}
+
+@keyframes bubble-rise {
+  from {
+    transform: translateY(0);
+    opacity: 0.9;
+  }
+  to {
+    transform: translateY(-40px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .connection-path--flow,
+  .bubble {
+    animation: none;
+  }
 }

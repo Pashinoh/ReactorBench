@@ -5,7 +5,8 @@ dispersion and dose zoning, a 60 FPS Mode 01 workbench, an advisory client-side 
 and a local MCP server that lets any AI agent drive the same solver.
 
 The repository currently contains the **physics core** (sprint days 1-2), the **advisory surrogate**
-(days 3-4), and the **Mode 01 workbench plus the local MCP server** (days 5-6).
+(days 3-4), the **Mode 01 workbench plus the local MCP server** (days 5-6), and the **Mode 02
+impact map plus the data-driven micro-animations** (days 7-8).
 
 ## Prerequisites
 
@@ -46,6 +47,7 @@ configuration launches the compiled server with plain `node <absolute path>`.
 | `src/engine/neuralPredictor.ts` | Pure-TypeScript forward pass of the offline-trained MLP: fuel temperature 10 seconds ahead, time to the damage threshold, a recommended rod insertion, plus the out-of-distribution score and confidence. |
 | `src/engine/reactorStatus.ts` | The solver-derived safety status (`nominal`, `caution`, `critical`) built from the preset thresholds. |
 | `src/engine/topologyEvaluator.ts` | The five-block catalogue, the medium-tagged port catalogue, the connection rules, the closed-loop detection, and the mapping from a topology to the solver inputs. |
+| `src/engine/plumeField.ts` | The ground-dose field of a release scenario over a metric survey grid: per-cell dose rate and IAEA zone, the highest-dose cell, and the dose at an arbitrary point. Pure TypeScript, no DOM. |
 
 `src/data/reactorPresets.json` holds the `MODERN_PWR` and `LEGACY_RBMK` constant sets and is the
 single source of truth for the physics. `src/data/modelWeights.json` holds the trained surrogate
@@ -68,6 +70,30 @@ is mutated through refs on every frame.
 A coolant loop that is not closed is not a special case in the physics: the topology maps to a
 pump flow of zero, which is exactly the pump-failure input the solver already had. The power grid
 is optional, and the inspector reports that no electricity is being delivered.
+
+The five data-driven micro-animations read that same state: the core carries a thermal strip that
+tracks the fuel temperature, four control rods follow the rod insertion and drop on SCRAM, void
+bubbles appear over the core and the heat sink only past a void fraction of 0.02, and the coolant
+connections animate their dashes at a speed proportional to the pump flow. The dash animation stops
+when the pump stops, and the pipes turn critical at a fuel temperature of 1100 degrees Celsius. The
+mapping from state to colour lives in one small pure module, `src/components/workbench/thermalScale.ts`.
+
+## The Mode 02 impact map
+
+Mode 02 draws the ground dose of a release scenario on a schematic radiation survey grid: 24 km by
+24 km sampled at 200 m, with the release point in the middle and north up. It is a survey diagram,
+not a geographic map: no tiles are fetched and no runtime dependency was added.
+
+The release rate, release height, wind speed, wind direction, and Pasquill-Gifford stability class
+are explicit user inputs. They are not derived from the Mode 01 reactor state, because the project
+has no core inventory and no calibrated release fraction, and inventing one would present fiction as
+a model. The panel on the right reports the peak ground dose over the grid, the dose and zone of
+any point clicked on the map, the IAEA zone legend with its thresholds, the emergency action for
+the reported zone, and the model limitation.
+
+The dose conversion is the shipped external-gamma cloud-shine model: it excludes inhalation and
+deposition, and the peak is the maximum over the 200 m grid, which the headline states so the number
+is never read as more precise than it is.
 
 ## The local MCP server
 
@@ -151,5 +177,7 @@ latency budget, and the accuracy of the ten-second fuel-temperature forecast aga
 The workbench and the MCP server are covered by the same suite: the status thresholds, the
 topology rules, the viewport and snapping maths, the frame budget of one animation frame, the
 wall-clock independence of the trajectory, the official MCP client attaching over stdio and over
-Streamable HTTP, and the generated configuration of every supported client. `npm run bundle:check`
-gzips the built assets and fails above 250 KB; CI runs it after the build.
+Streamable HTTP, and the generated configuration of every supported client. The impact map adds the
+plume field build, the peak search, the upwind zero case, and the zone boundaries, and the
+workbench adds the thermal ramp stops, the pipe threshold, and the void threshold.
+`npm run bundle:check` gzips the built assets and fails above 250 KB; CI runs it after the build.

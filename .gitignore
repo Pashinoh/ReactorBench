@@ -16,6 +16,7 @@ coverage/
 test-results/
 playwright-report/
 blob-report/
+.playwright-mcp/
 
 # Local tooling state (kept on the developer machine on purpose)
 .codegraph/

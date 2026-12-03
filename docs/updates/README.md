@@ -22,3 +22,4 @@ repo ini (manusia atau agent) bisa melanjutkan tanpa membaca ulang seluruh dokum
 | 2026-11-28 | [Pin Versi Dependensi](2026-11-28_pin-versi-dependensi.md) | Semua dependensi disematkan ke versi stabil eksak; `npm ci` reproducible |
 | 2026-11-29 | [Hari 3-4: Neural Surrogate](2026-11-29_hari-3-4.md) | Surrogate MLP 867 parameter (tanpa dependensi baru), dataset dari solver, OOD detector, CI Node 24 |
 | 2026-12-02 | [Hari 5-6: Workbench & MCP Lokal](2026-12-02_hari-5-6.md) | Kanvas 5 blok + osiloskop 60 FPS + Smart Inspector (verdict solver & advisory surrogate), MCP server lokal stdio/HTTP + generator konfigurasi 11 klien |
+| 2026-12-04 | [Hari 7-8: Animasi Mikro & Peta Dosis](2026-12-04_hari-7-8.md) | 4 animasi mikro Mode 01 (gradien termal, batang kendali, gelembung void, aliran pipa) + Mode 02 IMPACT & MAP (peta survei 24 km x 24 km, grid 200 m, raster dosis, overlay SVG, panel readout) |

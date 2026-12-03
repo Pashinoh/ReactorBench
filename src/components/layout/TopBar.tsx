@@ -11,7 +11,7 @@ const PRESETS: { id: string; label: string }[] = [
 ];
 
 export default function TopBar({ snapshot }: TopBarProps): JSX.Element {
-  const { presetId, fps, paused, userControls, topology } = snapshot;
+  const { presetId, mode, fps, paused, userControls, topology } = snapshot;
 
   return (
     <header className="top-bar">
@@ -35,10 +35,22 @@ export default function TopBar({ snapshot }: TopBarProps): JSX.Element {
       </div>
 
       <div className="top-bar__section top-bar__mode">
-        <span>01 WORKBENCH</span>
-        <span className="top-bar__mode__label" aria-current="true">
-          active
-        </span>
+        <button
+          type="button"
+          className={`mode-button ${mode === 'workbench' ? 'mode-button--active' : ''}`}
+          aria-pressed={mode === 'workbench'}
+          onClick={() => appStore.setMode('workbench')}
+        >
+          01 Workbench
+        </button>
+        <button
+          type="button"
+          className={`mode-button ${mode === 'impact' ? 'mode-button--active' : ''}`}
+          aria-pressed={mode === 'impact'}
+          onClick={() => appStore.setMode('impact')}
+        >
+          02 Impact & Map
+        </button>
       </div>
 
       <div className="top-bar__section">

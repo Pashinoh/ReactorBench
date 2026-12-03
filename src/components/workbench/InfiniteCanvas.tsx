@@ -11,10 +11,12 @@ import { clampZoom, screenToWorld, snapToGrid, type Viewport } from '../../store
 import {
   BLOCK_SPECS,
   blockSpec,
+  solverControls,
   type BlockKind,
   type PlacedBlock,
   type PortRef,
 } from '../../engine/topologyEvaluator';
+import { bubbleCount, coolantPipeColour, thermalFill } from './thermalScale';
 
 interface InfiniteCanvasProps {
   snapshot: AppSnapshot;
@@ -31,6 +33,17 @@ const SUMMARY_MAX_CHARS = 26;
 
 /** Vertical gap between wrapped summary lines in px. */
 const SUMMARY_LINE_GAP = 12;
+
+/** Fuel strip inside the reactor core block. */
+const CORE_STRIP_X = 12;
+const CORE_STRIP_Y = 68;
+const CORE_STRIP_HEIGHT = 28;
+const CORE_STRIP_VALUE_WIDTH = 54;
+
+/** Control rod bars drawn inside the core strip. */
+const ROD_WIDTH = 6;
+const ROD_HEIGHT = 10;
+const ROD_OFFSETS = [8, 22, 36, 50];
 
 /**
  * Split a summary into at most two lines, breaking on word boundaries so words
@@ -58,10 +71,19 @@ function wrapSummary(summary: string): string[] {
 }
 
 export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.Element {
-  const { placed, connections, selectedBlockId } = snapshot;
+  const { placed, connections, selectedBlockId, telemetry, userControls, topology } = snapshot;
   const svgRef = useRef<SVGSVGElement>(null);
   const worldRef = useRef<SVGGElement>(null);
   const blocksById = new Map(placed.map((block) => [block.id, block]));
+
+  // The solver's own view of the controls drives the visuals, so a disconnected
+  // rod drive or an open coolant loop shows what the solver actually does.
+  const controls = solverControls(topology, userControls);
+  const rodInsertion = userControls.scram ? 1 : controls.rodInsertion;
+  const bubbles = bubbleCount(telemetry.voidFraction);
+  const coreFill = thermalFill(telemetry.fuelTempC);
+  const pipeColour = coolantPipeColour(telemetry.fuelTempC);
+  const flowDurationS = Math.min(6, 0.6 / Math.max(controls.pumpFlowMultiplier, 0.05));
 
   // Viewport lives in a ref so pan/zoom (60 Hz) never touches React state.
   const viewportRef = useRef<Viewport>({ panX: 0, panY: 0, zoom: 1 });
@@ -383,15 +405,22 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
             const toPos = portPosition(toBlock, connection.to.portId);
             if (!fromPos || !toPos) return null;
 
-            const colour = connectionColour(fromPort.medium);
+            const colour =
+              fromPort.medium === 'coolant' ? pipeColour : connectionColour(fromPort.medium);
+            const flowing = fromPort.medium === 'coolant' && controls.pumpFlowMultiplier > 0;
             const midX = (fromPos.cx + toPos.cx) / 2;
 
             return (
               <path
                 key={`${connection.from.blockId}-${connection.from.portId}-${connection.to.blockId}-${connection.to.portId}`}
-                className="connection-path"
+                className={`connection-path ${flowing ? 'connection-path--flow' : ''}`}
                 d={`M${fromPos.cx},${fromPos.cy} L${midX},${fromPos.cy} Q${midX},${toPos.cy} ${toPos.cx},${toPos.cy}`}
                 stroke={colour}
+                style={
+                  flowing
+                    ? { animationDuration: `${flowDurationS.toFixed(2)}s` }
+                    : undefined
+                }
               />
             );
           })}
@@ -452,6 +481,59 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
                     </tspan>
                   ))}
                 </text>
+
+                {(block.kind === 'reactor-core' || block.kind === 'heat-sink') &&
+                  bubbles > 0 && (
+                    <g className="bubbles">
+                      {Array.from({ length: bubbles }, (_, index) => (
+                        <circle
+                          key={index}
+                          className="bubble"
+                          cx={block.x + 16 + ((index * 17) % (BLOCK_WIDTH - 32))}
+                          cy={block.y - 6}
+                          r={2.5}
+                          style={{ animationDelay: `${(index * 0.35).toFixed(2)}s` }}
+                        />
+                      ))}
+                    </g>
+                  )}
+
+                {block.kind === 'reactor-core' && (
+                  <g className="core-thermal">
+                    <rect
+                      className="core-thermal__strip"
+                      x={block.x + CORE_STRIP_X}
+                      y={block.y + CORE_STRIP_Y}
+                      width={BLOCK_WIDTH - CORE_STRIP_X - CORE_STRIP_VALUE_WIDTH}
+                      height={CORE_STRIP_HEIGHT}
+                      fill={coreFill}
+                      rx={2}
+                    />
+                    {ROD_OFFSETS.map((offset) => (
+                      <rect
+                        key={offset}
+                        className="core-rod"
+                        x={block.x + CORE_STRIP_X + offset}
+                        y={
+                          block.y +
+                          CORE_STRIP_Y +
+                          rodInsertion * (CORE_STRIP_HEIGHT - ROD_HEIGHT)
+                        }
+                        width={ROD_WIDTH}
+                        height={ROD_HEIGHT}
+                        rx={1}
+                      />
+                    ))}
+                    <text
+                      className="core-thermal__value"
+                      x={block.x + BLOCK_WIDTH - 12}
+                      y={block.y + CORE_STRIP_Y + CORE_STRIP_HEIGHT / 2 + 4}
+                      textAnchor="end"
+                    >
+                      {Math.round(telemetry.fuelTempC)} °C
+                    </text>
+                  </g>
+                )}
 
                 {offsets.map((offset) => {
                   // offsets is derived from spec.ports, so every offset.portId

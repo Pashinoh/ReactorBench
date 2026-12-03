@@ -1,0 +1,228 @@
+/* Mode 02 impact and map view.
+ *
+ * The view reuses the design tokens from src/index.css: no new palette, no
+ * shadow on the panels, hairline borders only.
+ */
+
+.impact-view {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+
+.impact-view__map {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--bg-obsidian);
+  overflow: hidden;
+}
+
+.impact-map__plot {
+  position: relative;
+  border: var(--hairline) solid var(--border-hairline);
+  background: var(--bg-surface);
+}
+
+.impact-map__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.impact-map__overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.impact-map__ring-label,
+.impact-map__source-label,
+.impact-map__north-label,
+.impact-map__scale-label {
+  fill: var(--text-steel);
+  font-family: var(--font-ui);
+  font-size: 420px;
+  font-weight: 600;
+  letter-spacing: 40px;
+}
+
+.impact-map__source-label,
+.impact-map__north-label {
+  fill: var(--text-offwhite);
+}
+
+.impact-wind-trace {
+  stroke-dasharray: 600 1400;
+  animation-name: impact-wind-drift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes impact-wind-drift {
+  to {
+    stroke-dashoffset: -2000;
+  }
+}
+
+.impact-view__panel {
+  width: 380px;
+  flex-shrink: 0;
+  border-left: var(--hairline) solid var(--border-hairline);
+  background: var(--bg-surface);
+  overflow-y: auto;
+}
+
+.impact-panel {
+  padding: 16px;
+  border-bottom: var(--hairline) solid var(--border-hairline);
+}
+
+.impact-panel__title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--text-steel);
+  margin: 0 0 12px 0;
+}
+
+.impact-panel__action {
+  margin: 12px 0 0 0;
+  padding: 8px 10px;
+  background: var(--bg-elevated);
+  border: var(--hairline) solid var(--border-hairline);
+  border-radius: var(--block-radius);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-offwhite);
+}
+
+.impact-panel__note {
+  margin: 0 0 8px 0;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--text-steel);
+}
+
+.impact-panel__empty {
+  margin: 0;
+  padding: 10px;
+  border: var(--hairline) solid var(--border-hairline);
+  border-radius: var(--block-radius);
+  background: var(--bg-elevated);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--text-steel);
+}
+
+.impact-readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.impact-readout__value {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-offwhite);
+}
+
+.impact-readout__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-steel);
+  margin-bottom: 4px;
+}
+
+.impact-readout__row span:last-child {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-offwhite);
+}
+
+.impact-zone {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 3px 8px;
+  border-radius: var(--block-radius);
+  border: var(--hairline) solid currentColor;
+}
+
+.impact-zone--red {
+  color: var(--status-critical);
+}
+
+.impact-zone--orange {
+  color: var(--status-caution);
+}
+
+.impact-zone--yellow {
+  color: var(--medium-steam);
+}
+
+.impact-zone--outside {
+  color: var(--text-steel);
+}
+
+.impact-legend__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+
+.impact-legend__swatch {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  border-radius: 2px;
+  background: var(--border-hairline);
+}
+
+.impact-legend__swatch.impact-zone--red {
+  background: var(--status-critical);
+}
+
+.impact-legend__swatch.impact-zone--orange {
+  background: var(--status-caution);
+}
+
+.impact-legend__swatch.impact-zone--yellow {
+  background: var(--medium-steam);
+}
+
+.impact-legend__name {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-offwhite);
+}
+
+.impact-legend__threshold {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-steel);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .impact-wind-trace {
+    animation: none;
+  }
+}

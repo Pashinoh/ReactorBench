@@ -170,3 +170,30 @@ Yang **tetap** sesuai dokumen ini dan sudah terimplementasi:
 * `Float32Array` ring buffer 180 titik per kanal.
 * Grid snapping 20 px, zoom berpusat kursor pada rentang $0.35\times$ hingga $2.2\times$, dan 5 blok inti dengan aturan sambungan port per media.
 * Verdict warna hanya berasal dari status solver; prediksi surrogate selalu ditampilkan bersama skor keyakinan dan OOD.
+
+---
+
+## 8. Catatan Deviasi Implementasi (Milestone Hari 7-8, 4 Des 2026)
+
+Bagian ini menggantikan baris "Mikro-animasi berbasis data (§5)" dan "Mode `02 IMPACT & MAP` + `ImpactMapView.tsx` + ledger IPCC (§3, §6.1)" pada tabel §7. Milestone Hari 7-8 deviate pada titik berikut dan **hanya** pada titik berikut.
+
+| Poin dalam dokumen ini | Implementasi Hari 7-8 | Alasan |
+| :--- | :--- | :--- |
+| MapLibre GL JS *lazy-loaded* + peta geografis (§1, §3) | **Grid survei skematis tanpa basemap** (`src/engine/plumeField.ts` + `<canvas>` + overlay SVG) | Tabel anggaran §1/Details reserving sekitar 145 KB untuk MapLibre hanya menyisakan sekitar 20 KB untuk seluruh Mode 02. Peta tile juga butuh jaringan saat runtime, sedangkan Docker dan `.exe` harus bisa jalan offline, dan tile OSM menarik kewajiban atribusi ke proyek yang hanya butuh footprint Gauss dan arah angin. |
+| Pemilih 2 Mode Kerja sebagai label statis (§3, §7) | **Tombol mode aktif** (`01 Workbench` / `02 Impact & Map`) di `TopBar.tsx`, `aria-pressed` | Tab mati yang tidak bisa diklik akan menjanjikan layar yang belum ada. Sekarang keduanya tombol nyata dan view yang tidak aktif disembunyikan dengan CSS. |
+| Kolom kanan Mode 02 = *IPCC / OWID Decarbonization Ledger* (§3) | **Panel readout dosis** (kontrol skenario, dosis puncak, inspector titik, legenda zona IAEA, tindakan darurat, batasan model) | Ledger dekarbonisasi adalah milestone Hari 11-12 dan akan mengambil kolom kanan ini. Sampai itu tiba, Mode 02 memakai kolom kanvas penuh agar grid survei dan legenda tetap terbaca. |
+| Smart Inspector sebagai kolom kanan permanen (§3) | **Inspector disembunyikan di Mode 02**, panel readout 380 px milik Mode 02 yang menggantikannya | Menitipkan kolom ketiga di dalam inspector akan membuat peta terlalu sempit untuk grid 120 × 120 dan legenda zonationya. Kolom inspector 320 px tetap dipakai Mode 01. |
+| Lima animasi mikro (§5.1-§5.5) | **Terimplementasi** (§5.1-§5.5), bukan "belum diimplementasikan" seperti catatan §7 | Milestone ini menambah gradien termal inti, empat batang kendali, partikel gelembung void, dash animasi jalur coolant, dan vektor jejak angin pada peta Mode 02. Seluruhnya membaca state solver atau skenario; tidak ada loop render kedua. |
+| Gradasi `#1E2631` → `#F16D34` → `#EF4444` pada 300/900/1800 °C (§5.1) | **Sama**, diterapkan sebagai strip termal di dalam blok inti, bukan pada seluruh blok | Blok inti masih perlu menampilkan label, deskripsi, dan port; mewarnai seluruh kotak compete dengan informasi tekstualnya. |
+| Pipa coolant memakai `stroke-dasharray="6 4"` dan berubah warna di 1100 °C (§5.2) | **Sama ambangnya**; durasi dash mengikuti laju pompa (`0,6 s` pada aliran 100%), dan animasi dihentikan saat pompa tidak mengalirkan | Aliran nol harus terlihat sebagai aliran nol, bukan sebagai garis yang masih bergerak. |
+| Titik partikel gelembung bergerak naik di atas blok (§5.3) | **Sama**, maksimal 10 gelembung per blok, hanya saat fraksi rongga > 0,02 | Kepadatan dibatasi agar blok penukar panas tidak berubah menjadi bola gelembung saat fraksi rongga mendekati 1. |
+| Garis jejak angin bergerak searah kompas (§5.5) | **Sama**, 9 garis SVG dengan keyframe CSS; durasi = `2,5 s / u` dan arah dari bearing angin | Jejak harus bergerak tanpa menambah JavaScript ke jalur frame; peta hanya digambar ulang saat parameter berubah. |
+
+### 8.1. Geometri dan besaran Mode 02 yang perlu diketahui pembaca
+
+* Area survei **24 km × 24 km**, grid **200 m** (**120 × 120 = 14.400 sel**), titik rilis **di tengah**, utara di atas.
+* Titik rilis berada di tengah, bukan di tepi, karena arah angin adalah input pengguna: sumber yang dipatok di tepi akan mendorong separuh plume keluar dari area survei setiap kali angin berputar.
+* **Dosis puncak adalah maksimum di atas grid itu**, dan headline mencantumkan resolusinya (`PEAK OVER A 200 m GRID`), jadi angkanya tidak pernah lebih presisi daripada kebenarannya.
+* **Laju rilis adalah input pengguna** (default 1.0e17 Bq pada 30 m, angin 5 m/s dari barat, kelas D), bukan turunan dari state reaktor. Proyek tidak punya inventaris inti atau fraksi rilis terkalibrasi, jadi menurunkan rilis dari Mode 01 berarti mengarang fisika lalu mempresentasikannya sebagai hasil model.
+* **Konversi dosis tetap model cloud-shine gamma eksternal**: inhalasi dan deposisi tidak dimodelkan, dan peta adalah diagram survei skematis, bukan peta geografis.
+* **Modul baru:** `src/engine/plumeField.ts` (field dosis, puncak, dosis titik, murni tanpa DOM) dan `src/components/workbench/thermalScale.ts` (ramp termal, ambang pipa, ambang void). `src/engine/gaussianPlume.ts`, solver, dan surrogate tidak berubah.

@@ -3,6 +3,10 @@ import { appStore, type AppSnapshot } from '../../store/useAppStore';
 import { blockSpec } from '../../engine/topologyEvaluator';
 import { findMission } from '../../engine/missions';
 import { type SafetyBrief } from '../../engine/safetyAnalyst';
+import {
+  runInBrowserVerification,
+  type VerificationReport,
+} from '../../engine/verificationSuite';
 import { analyzeTelemetry } from '../../services/aiAdapter';
 
 interface SmartInspectorProps {
@@ -14,15 +18,23 @@ type TelemetryChannel = 'fuelTempC' | 'thermalPowerW' | 'coolantTempC' | 'reacti
 const CHANNELS: {
   id: TelemetryChannel;
   label: string;
+  shortLabel: string;
   unit: string;
   cssVar: string;
   fallbackColour: string;
 }[] = [
-  { id: 'fuelTempC', label: 'FUEL TEMP', unit: '°C', cssVar: '--status-critical', fallbackColour: '#EF4444' },
-  { id: 'thermalPowerW', label: 'THERMAL POWER', unit: 'MW', cssVar: '--medium-steam', fallbackColour: '#FBBF24' },
-  { id: 'coolantTempC', label: 'COOLANT TEMP', unit: '°C', cssVar: '--medium-coolant', fallbackColour: '#38BDF8' },
-  { id: 'reactivity', label: 'REACTIVITY', unit: 'ρ', cssVar: '--accent-tactical', fallbackColour: '#F16D34' },
+  { id: 'fuelTempC', label: 'FUEL TEMP', shortLabel: 'FUEL', unit: '°C', cssVar: '--status-critical', fallbackColour: '#EF4444' },
+  { id: 'thermalPowerW', label: 'THERMAL POWER', shortLabel: 'POWER', unit: 'MW', cssVar: '--medium-steam', fallbackColour: '#FBBF24' },
+  { id: 'coolantTempC', label: 'COOLANT TEMP', shortLabel: 'COOL', unit: '°C', cssVar: '--medium-coolant', fallbackColour: '#38BDF8' },
+  { id: 'reactivity', label: 'REACTIVITY', shortLabel: 'RHO', unit: 'ρ', cssVar: '--accent-tactical', fallbackColour: '#F16D34' },
 ];
+
+function formatScopeValue(channelId: TelemetryChannel, raw: number): string {
+  const value = raw === 0 ? 0 : raw;
+  if (channelId === 'thermalPowerW') return `${(value / 1e6).toFixed(0)}MW`;
+  if (channelId === 'reactivity') return `${value.toFixed(4)}ρ`;
+  return `${value.toFixed(1)}°C`;
+}
 
 export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.Element {
   const {
@@ -40,25 +52,32 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
   const scopeRef = useRef<HTMLCanvasElement>(null);
   const scopeSizeRef = useRef<{ width: number; height: number } | null>(null);
   const channelColoursRef = useRef<string[] | null>(null);
+  const scopeTickRef = useRef(0);
+  const tabRef = useRef<'telemetry' | 'verify'>('telemetry');
 
   const [question, setQuestion] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
   const [brief, setBrief] = useState<SafetyBrief | null>(null);
+  const [inspectorTab, setInspectorTab] = useState<'telemetry' | 'verify'>('telemetry');
+  const [verifyReport, setVerifyReport] = useState<VerificationReport | null>(null);
+  const [verifyDurationMs, setVerifyDurationMs] = useState<number | null>(null);
+
+  tabRef.current = inspectorTab;
 
   const drawScope = useCallback((): void => {
+    if (tabRef.current !== 'telemetry' || appStore.getSnapshot().mode !== 'workbench') return;
     const canvas = scopeRef.current;
     if (!canvas) return;
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (width < 10 || height < 10) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     const dpr = window.devicePixelRatio || 1;
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
     const scaledWidth = width * dpr;
     const scaledHeight = height * dpr;
 
-    // Only reassign the backing store when the computed pixel size changes;
-    // reallocating every frame forces a costly texture re-upload at 60 Hz.
     if (
       scopeSizeRef.current?.width !== scaledWidth ||
       scopeSizeRef.current?.height !== scaledHeight
@@ -84,9 +103,23 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
     }
     const resolvedColours = channelColoursRef.current;
 
-    const padding = 24;
-    const plotWidth = width - padding * 2;
-    const plotHeight = height - padding * 2;
+    const padX = 10;
+    const legendHeight = 36;
+    const plotTop = legendHeight + 4;
+    const plotBottom = height - 8;
+    const plotWidth = width - padX * 2;
+    const plotHeight = Math.max(20, plotBottom - plotTop);
+
+    // Subtle horizontal graticule lines behind waveforms.
+    ctx.strokeStyle = 'rgba(125, 137, 152, 0.14)';
+    ctx.lineWidth = 1;
+    for (let g = 0; g <= 2; g += 1) {
+      const gy = Math.round(plotTop + (plotHeight * g) / 2) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(padX, gy);
+      ctx.lineTo(width - padX, gy);
+      ctx.stroke();
+    }
 
     const minMax = CHANNELS.map((channel) => {
       const series = buffer.series(channel.id);
@@ -111,13 +144,13 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
       const colour = resolvedColours[channelIndex];
 
       ctx.strokeStyle = colour;
-      ctx.globalAlpha = 0.9;
+      ctx.globalAlpha = 0.92;
       ctx.beginPath();
 
       for (let i = 0; i < series.length; i += 1) {
-        const x = padding + (plotWidth * i) / Math.max(count - 1, 1);
+        const x = padX + (plotWidth * i) / Math.max(count - 1, 1);
         const normalized = (series[i] - min) / span;
-        const y = padding + plotHeight * (1 - normalized);
+        const y = plotTop + plotHeight * (1 - normalized);
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
@@ -127,23 +160,32 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
 
       const latest = buffer.latest(channel.id);
       ctx.fillStyle = colour;
-      // CSS custom properties are not valid inside a canvas font string, so the
-      // monospace stack is written out literally here.
-      ctx.font = 'bold 11px "Courier New", Courier, monospace';
+      ctx.font = 'bold 10px "Courier New", Courier, monospace';
+      const col = channelIndex % 2;
+      const row = Math.floor(channelIndex / 2);
       ctx.fillText(
-        `${channel.label} ${latest.toFixed(1)}${channel.unit}`,
-        padding,
-        padding + 14 + channelIndex * 16
+        `${channel.shortLabel} ${formatScopeValue(channel.id, latest)}`,
+        padX + col * (plotWidth / 2),
+        14 + row * 14
       );
     });
   }, []);
 
   useEffect(() => {
     const unsubscribe = appStore.subscribeFrame(() => {
-      drawScope();
+      scopeTickRef.current += 1;
+      if (scopeTickRef.current % 2 === 0) {
+        drawScope();
+      }
     });
     return () => unsubscribe();
   }, [drawScope]);
+
+  useEffect(() => {
+    if (inspectorTab === 'telemetry') {
+      drawScope();
+    }
+  }, [drawScope, inspectorTab]);
 
   const block = selectedBlockId ? snapshot.placed.find((b) => b.id === selectedBlockId) : undefined;
   const spec = block ? blockSpec(block.kind) : undefined;
@@ -174,9 +216,119 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
         ? `GEMINI · ${aiConfig.geminiModel}`
         : 'ZERO-KEY DEMO';
 
+  const handleRunVerification = (): void => {
+    const start = performance.now();
+    const report = runInBrowserVerification();
+    const elapsed = Math.round(performance.now() - start);
+    setVerifyReport(report);
+    setVerifyDurationMs(elapsed);
+  };
+
   return (
     <aside className="inspector" aria-label="Smart Inspector">
-      {activeMission && (
+      <div className="inspector-tabs" role="tablist" aria-label="Inspector views">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={inspectorTab === 'telemetry'}
+          className={`inspector-tab ${inspectorTab === 'telemetry' ? 'inspector-tab--active' : ''}`}
+          onClick={() => setInspectorTab('telemetry')}
+        >
+          TELEMETRY &amp; CONTROL
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={inspectorTab === 'verify'}
+          className={`inspector-tab ${inspectorTab === 'verify' ? 'inspector-tab--active' : ''}`}
+          onClick={() => setInspectorTab('verify')}
+        >
+          VERIFY &amp; MATH
+        </button>
+      </div>
+
+      {inspectorTab === 'verify' && (
+        <div className="inspector__section">
+          <div className="analyst-header">
+            <h2 className="inspector__title" style={{ margin: 0 }}>
+              In-Browser Verification
+            </h2>
+            {verifyReport && (
+              <span
+                className={`verify-badge ${verifyReport.allPassed ? 'verify-badge--pass' : 'verify-badge--fail'}`}
+              >
+                {verifyReport.allPassed ? 'ALL PASSED' : 'FAILED'}
+                {verifyDurationMs !== null ? ` · ${verifyDurationMs} ms` : ''}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            className="button button--primary"
+            style={{ width: '100%' }}
+            onClick={handleRunVerification}
+          >
+            Run In-Browser Verification
+          </button>
+
+          {verifyReport ? (
+            <ul className="verify-list">
+              {verifyReport.checks.map((check) => (
+                <li
+                  key={check.id}
+                  className={`verify-item ${check.passed ? 'verify-item--pass' : 'verify-item--fail'}`}
+                >
+                  <div className="verify-item__head">
+                    <span className="verify-item__status">{check.passed ? 'PASS' : 'FAIL'}</span>
+                    <span className="verify-item__title">{check.title}</span>
+                  </div>
+                  <div className="verify-item__detail">{check.detail}</div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="guard-panel__note" style={{ marginTop: 8 }}>
+              Runs the real RK4 solver (0.5 ms sub-steps), PWR vs RBMK pump-failure contrast, neural
+              OOD guard, and grounding schema check directly in the browser.
+            </div>
+          )}
+
+          <div className="verify-math-box">
+            <div className="analyst-brief__heading">Core Physics Equations</div>
+            <p>
+              <strong>Point Kinetics:</strong> dP/dt = ((ρ − β) / Λ)·P + λ·C
+            </p>
+            <p>
+              <strong>Reactivity:</strong> ρ = ρ_rod + ρ_scram + α_f·(T_f − T_f0) + α_v·f_void(T_c)
+            </p>
+            <p>
+              <strong>Thermal Balance:</strong> m_f·c_f·dT_f/dt = P − U_A·(T_f − T_c)
+            </p>
+            <p>
+              <strong>Cloud-Shine Dose:</strong> D = C(x,y,0)·E·(μ_en/ρ)/(2μ), Briggs A–F
+            </p>
+          </div>
+
+          <div className="verify-math-box">
+            <div className="analyst-brief__heading">Known Limitations &amp; Failure Cases</div>
+            <p>
+              <strong>1. Surrogate OOD:</strong> Rapid step-changes outside training bounds trigger{' '}
+              <code>LOW CONFIDENCE (OOD)</code>; RK4 solver status always takes precedence.
+            </p>
+            <p>
+              <strong>2. Dose Scope:</strong> External gamma cloud-shine only; inhalation and ground
+              deposition are excluded.
+            </p>
+            <p>
+              <strong>3. Teaching Constants:</strong> Steady-state calibrated parameters for
+              educational comparison, not licensed engineering predictions.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div style={{ display: inspectorTab === 'telemetry' ? undefined : 'none' }}>
+        {activeMission && (
         <div className="inspector__section">
           <div className="mission-header">
             <h2 className="inspector__title" style={{ margin: 0 }}>
@@ -213,8 +365,9 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
         <h2 className="inspector__title">Inspector</h2>
 
         {!block ? (
-          <div style={{ color: 'var(--text-steel)', fontSize: '12px' }}>
-            No block selected. Click a block on the canvas.
+          <div className="quick-guide">
+            <div>1. Click any block (e.g. Control Rods or Coolant Pump) to adjust controls or inject faults.</div>
+            <div>2. Pick a Mission above for a guided walkthrough, or open 02 Impact &amp; Map.</div>
           </div>
         ) : (
           <>
@@ -453,6 +606,28 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
                   {prediction.outOfDistribution ? ' — ' + prediction.label : ''}
                 </span>
               </div>
+              <div className="guard-panel__row" style={{ alignItems: 'center', marginTop: 6 }}>
+                <span className="guard-panel__row__label">
+                  AI rod target ({Math.round(prediction.recommendedRodInsertion * 100)}%)
+                </span>
+                <button
+                  type="button"
+                  className="button button--compact button--primary"
+                  disabled={!topology.rodControlConnected}
+                  title={
+                    topology.rodControlConnected
+                      ? 'Apply neural surrogate rod recommendation'
+                      : 'Wire Control Rods to Reactor Core to enable'
+                  }
+                  onClick={() =>
+                    appStore.setRodInsertion(
+                      Number(prediction.recommendedRodInsertion.toFixed(2))
+                    )
+                  }
+                >
+                  Auto-Stabilize
+                </button>
+              </div>
             </>
           ) : (
             <div className="guard-panel__row">
@@ -529,6 +704,7 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
             brief.
           </div>
         )}
+      </div>
       </div>
     </aside>
   );

@@ -14,7 +14,9 @@
     "mcp:build": "vite build --ssr mcp-server/index.ts --outDir mcp-server/.dist --logLevel warn",
     "mcp": "node mcp-server/.dist/index.js",
     "mcp:setup": "node scripts/mcp-setup.mjs",
-    "bundle:check": "node scripts/check-bundle-size.mjs"
+    "bundle:check": "node scripts/check-bundle-size.mjs",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -24,6 +26,7 @@
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/node": "2.1.2",
     "@modelcontextprotocol/server": "2.4.0",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

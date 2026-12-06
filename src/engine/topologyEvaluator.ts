@@ -97,6 +97,7 @@ export type TopologyProblemCode =
   | 'unknown-port'
   | 'self-connection'
   | 'media-mismatch'
+  | 'direction-mismatch'
   | 'duplicate-connection'
   | 'port-occupied';
 
@@ -168,6 +169,13 @@ export function checkConnection(
     return reject(
       'media-mismatch',
       `${fromPort.label} carries ${fromPort.medium}, ${toPort.label} carries ${toPort.medium}.`,
+    );
+  }
+
+  if (fromPort.direction !== 'out' || toPort.direction !== 'in') {
+    return reject(
+      'direction-mismatch',
+      `${fromPort.label} is an ${fromPort.direction} port and ${toPort.label} is an ${toPort.direction} port.`,
     );
   }
 

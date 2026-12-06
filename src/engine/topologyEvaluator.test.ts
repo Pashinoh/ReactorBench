@@ -58,6 +58,18 @@ describe('connection rules', () => {
     expect(problem?.code).toBe('media-mismatch');
   });
 
+  it('refuses connections whose port directions do not go from out to in', () => {
+    expect(checkConnection(placed, [], ref(sink.id, 'hot-in'), ref(core.id, 'coolant-out'))?.code).toBe(
+      'direction-mismatch',
+    );
+    expect(checkConnection(placed, [], ref(core.id, 'coolant-in'), ref(sink.id, 'hot-in'))?.code).toBe(
+      'direction-mismatch',
+    );
+    expect(checkConnection(placed, [], ref(core.id, 'coolant-out'), ref(sink.id, 'cold-out'))?.code).toBe(
+      'direction-mismatch',
+    );
+  });
+
   it('refuses a connection to the same block', () => {
     const problem = checkConnection(placed, [], ref(core.id, 'coolant-out'), ref(core.id, 'coolant-in'));
     expect(problem?.code).toBe('self-connection');

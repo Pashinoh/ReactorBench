@@ -26,7 +26,6 @@ const BLOCK_WIDTH = 140;
 const BLOCK_HEIGHT = 100;
 const PORT_RADIUS = 6;
 const GRID_SIZE = 20;
-const CANVAS_SIZE = 40000;
 
 /** Max characters per wrapped summary line. */
 const SUMMARY_MAX_CHARS = 26;
@@ -74,6 +73,7 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
   const { placed, connections, selectedBlockId, telemetry, userControls, topology } = snapshot;
   const svgRef = useRef<SVGSVGElement>(null);
   const worldRef = useRef<SVGGElement>(null);
+  const gridPatternRef = useRef<SVGPatternElement>(null);
   const blocksById = new Map(placed.map((block) => [block.id, block]));
 
   // The solver's own view of the controls drives the visuals, so a disconnected
@@ -93,16 +93,18 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
   const viewportStart = useRef<Viewport>({ panX: 0, panY: 0, zoom: 1 });
 
   const wireMode = useRef(false);
-  const wireFrom = useRef<PortRef | null>(null);
+  const wireFrom = useRef<(PortRef & { direction: 'in' | 'out' }) | null>(null);
   const [connectionProblem, setConnectionProblem] = useState<string | null>(null);
 
   const applyViewport = useCallback((): void => {
     const viewport = viewportRef.current;
-    if (!worldRef.current) return;
-    worldRef.current.setAttribute(
-      'transform',
-      `translate(${viewport.panX},${viewport.panY}) scale(${viewport.zoom})`
-    );
+    const transform = `translate(${viewport.panX},${viewport.panY}) scale(${viewport.zoom})`;
+    if (worldRef.current) {
+      worldRef.current.setAttribute('transform', transform);
+    }
+    if (gridPatternRef.current) {
+      gridPatternRef.current.setAttribute('patternTransform', transform);
+    }
   }, []);
 
   useEffect(() => {
@@ -155,6 +157,8 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
       if (event.button !== 0) return;
       const target = event.target as HTMLElement;
       if (target.closest('.port, .block-node')) return;
+      wireMode.current = false;
+      wireFrom.current = null;
       isPanning.current = true;
       panStart.current = { x: event.clientX, y: event.clientY };
       viewportStart.current = viewportRef.current;
@@ -291,7 +295,7 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
 
       if (!wireMode.current) {
         wireMode.current = true;
-        wireFrom.current = { blockId, portId };
+        wireFrom.current = { blockId, portId, direction };
         appStore.selectBlock(blockId);
         return;
       }
@@ -303,7 +307,9 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
       // Same port clicked twice -> remove an existing connection on that port.
       if (from.blockId === blockId && from.portId === portId) {
         const existing = connections.find(
-          (c) => c.from.blockId === blockId && c.from.portId === portId
+          (c) =>
+            (c.from.blockId === blockId && c.from.portId === portId) ||
+            (c.to.blockId === blockId && c.to.portId === portId)
         );
         if (existing) appStore.disconnect(existing.from, existing.to);
         wireMode.current = false;
@@ -311,13 +317,16 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
         return;
       }
 
-      if (direction === 'out') {
-        wireFrom.current = { blockId, portId };
+      if (from.direction === 'out' && direction === 'out') {
+        wireFrom.current = { blockId, portId, direction };
         return;
       }
 
-      // direction === 'in': attempt to connect the stored output to this input.
-      const problem = appStore.connect(from, { blockId, portId });
+      // Orient out -> in when the user clicked an input port first and an output second.
+      const problem =
+        from.direction === 'in' && direction === 'out'
+          ? appStore.connect({ blockId, portId }, { blockId: from.blockId, portId: from.portId })
+          : appStore.connect({ blockId: from.blockId, portId: from.portId }, { blockId, portId });
       wireMode.current = false;
       wireFrom.current = null;
       setConnectionProblem(problem ? problem.message : null);
@@ -368,6 +377,7 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
       >
         <defs>
           <pattern
+            ref={gridPatternRef}
             id="swiss-dot-grid"
             x="0"
             y="0"
@@ -380,10 +390,10 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
         </defs>
 
         <rect
-          x="-20000"
-          y="-20000"
-          width={CANVAS_SIZE}
-          height={CANVAS_SIZE}
+          x="0"
+          y="0"
+          width="100%"
+          height="100%"
           fill="url(#swiss-dot-grid)"
         />
 
@@ -580,6 +590,7 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
                 {isSelected && (
                   <g
                     className="block-remove"
+                    transform={`translate(${block.x + BLOCK_WIDTH - 10}, ${block.y - 10})`}
                     role="button"
                     tabIndex={0}
                     onPointerDown={(event) => {
@@ -595,9 +606,9 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
                     aria-label={`Remove ${spec.label}`}
                   >
                     <circle
-                      cx={BLOCK_WIDTH - 10}
-                      cy={-10}
-                      r="8"
+                      cx={0}
+                      cy={0}
+                      r={8}
                       fill="var(--status-critical)"
                     />
                     <path

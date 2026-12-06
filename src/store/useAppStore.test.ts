@@ -55,3 +55,34 @@ describe('release scenario', () => {
     expect(appStore.getSnapshot().scenario.releaseRateBq).toBe(1.2e10);
   });
 });
+
+describe('guided missions and safety payload', () => {
+  beforeEach(() => {
+    appStore.startMission(null);
+    appStore.updateScenario({ ...DEFAULT_RELEASE_SCENARIO });
+  });
+
+  it('initialises and tracks mission progress on the store', () => {
+    appStore.startMission('mission-iaea-zoning');
+    expect(appStore.getSnapshot().activeMissionId).toBe('mission-iaea-zoning');
+    expect(appStore.getSnapshot().mode).toBe('impact');
+    expect(appStore.getSnapshot().completedMissionStepIds).toEqual(['open-impact-mode']);
+
+    appStore.updateScenario({ stabilityClass: 'F', windDirectionDeg: 90 });
+    appStore.markImpactPointInspected();
+
+    expect(appStore.getSnapshot().completedMissionStepIds).toEqual([
+      'open-impact-mode',
+      'set-class-f-wind',
+      'inspect-map-point',
+    ]);
+  });
+
+  it('builds a grounded safety payload reflecting current store state', () => {
+    appStore.startMission('mission-closed-loop');
+    const payload = appStore.buildCurrentSafetyPayload();
+    expect(payload.reactorArchitecture).toBe('MODERN_PWR');
+    expect(payload.solverStatus).toBe('nominal');
+    expect(payload.telemetry.closedCoolantLoop).toBe(true);
+  });
+});

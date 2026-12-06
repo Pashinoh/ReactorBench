@@ -5,6 +5,7 @@ import InfiniteCanvas from './components/workbench/InfiniteCanvas';
 import ComponentDock from './components/workbench/ComponentDock';
 import SmartInspector from './components/inspector/SmartInspector';
 import ImpactMapView from './components/impact/ImpactMapView';
+import ByokModal from './components/layout/ByokModal';
 
 /**
  * The render loop (60 FPS physics + oscilloscope) lives outside React and is
@@ -45,6 +46,7 @@ export default function App(): JSX.Element {
       <aside className="inspector-zone">
         <SmartInspector snapshot={snapshot} />
       </aside>
+      {snapshot.aiModalOpen && <ByokModal snapshot={snapshot} />}
     </div>
   );
 }

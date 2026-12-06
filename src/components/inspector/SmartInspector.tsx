@@ -1,6 +1,9 @@
-import { type JSX, useCallback, useEffect, useRef } from 'react';
+import { type JSX, useCallback, useEffect, useRef, useState } from 'react';
 import { appStore, type AppSnapshot } from '../../store/useAppStore';
 import { blockSpec } from '../../engine/topologyEvaluator';
+import { findMission } from '../../engine/missions';
+import { type SafetyBrief } from '../../engine/safetyAnalyst';
+import { analyzeTelemetry } from '../../services/aiAdapter';
 
 interface SmartInspectorProps {
   snapshot: AppSnapshot;
@@ -29,11 +32,18 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
     prediction,
     userControls,
     topology,
+    activeMissionId,
+    completedMissionStepIds,
+    aiConfig,
   } = snapshot;
 
   const scopeRef = useRef<HTMLCanvasElement>(null);
   const scopeSizeRef = useRef<{ width: number; height: number } | null>(null);
   const channelColoursRef = useRef<string[] | null>(null);
+
+  const [question, setQuestion] = useState('');
+  const [analyzing, setAnalyzing] = useState(false);
+  const [brief, setBrief] = useState<SafetyBrief | null>(null);
 
   const drawScope = useCallback((): void => {
     const canvas = scopeRef.current;
@@ -137,9 +147,68 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
 
   const block = selectedBlockId ? snapshot.placed.find((b) => b.id === selectedBlockId) : undefined;
   const spec = block ? blockSpec(block.kind) : undefined;
+  const activeMission = activeMissionId ? findMission(activeMissionId) : null;
+  const completedSet = new Set(completedMissionStepIds);
+
+  const handleAnalyze = async (): Promise<void> => {
+    if (analyzing) return;
+    setAnalyzing(true);
+    try {
+      const payload = appStore.buildCurrentSafetyPayload();
+      const result = await analyzeTelemetry({
+        payload,
+        activeMissionId,
+        question,
+        config: aiConfig,
+      });
+      setBrief(result);
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const activeModeBadge =
+    aiConfig.mode === 'groq-byok'
+      ? `GROQ · ${aiConfig.groqModel}`
+      : aiConfig.mode === 'gemini-byok'
+        ? `GEMINI · ${aiConfig.geminiModel}`
+        : 'ZERO-KEY DEMO';
 
   return (
     <aside className="inspector" aria-label="Smart Inspector">
+      {activeMission && (
+        <div className="inspector__section">
+          <div className="mission-header">
+            <h2 className="inspector__title" style={{ margin: 0 }}>
+              Guided Mission
+            </h2>
+            <button
+              type="button"
+              className="button button--compact"
+              onClick={() => appStore.startMission(null)}
+            >
+              Exit
+            </button>
+          </div>
+          <div className="mission-title">{activeMission.title}</div>
+          <div className="mission-summary">{activeMission.summary}</div>
+          <ul className="mission-steps">
+            {activeMission.steps.map((step) => {
+              const done = completedSet.has(step.id);
+              return (
+                <li
+                  key={step.id}
+                  className={`mission-step ${done ? 'mission-step--done' : ''}`}
+                >
+                  <span className="mission-step__badge">{done ? 'DONE' : 'TODO'}</span>
+                  <span>{step.label}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
       <div className="inspector__section">
         <h2 className="inspector__title">Inspector</h2>
 
@@ -397,6 +466,69 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
             is flagged out-of-distribution outside its training envelope.
           </div>
         </div>
+      </div>
+
+      <div className="inspector__section">
+        <div className="analyst-header">
+          <h2 className="inspector__title" style={{ margin: 0 }}>
+            Safety Analyst
+          </h2>
+          <span className="analyst-badge">{activeModeBadge}</span>
+        </div>
+
+        <form
+          className="analyst-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleAnalyze();
+          }}
+        >
+          <input
+            type="text"
+            className="text-input"
+            placeholder="Optional question about current telemetry..."
+            aria-label="Question for Safety Analyst"
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+          />
+          <button
+            type="submit"
+            className="button button--primary"
+            disabled={analyzing}
+          >
+            {analyzing ? 'Analyzing...' : 'Analyze'}
+          </button>
+        </form>
+
+        {brief ? (
+          <div className="analyst-brief">
+            <div className="analyst-brief__meta">
+              <span>{brief.modelLabel}</span>
+              <span>{brief.source.toUpperCase()}</span>
+            </div>
+            {brief.fallbackReason && (
+              <div className="analyst-brief__fallback">{brief.fallbackReason}</div>
+            )}
+            <div className="analyst-brief__block">
+              <div className="analyst-brief__heading">Diagnosis</div>
+              <p>{brief.incidentDiagnosis}</p>
+            </div>
+            <div className="analyst-brief__block">
+              <div className="analyst-brief__heading">PWR vs RBMK</div>
+              <p>{brief.designComparisonNote}</p>
+            </div>
+            <div className="analyst-brief__block">
+              <div className="analyst-brief__heading">IAEA Emergency Brief</div>
+              <p>{brief.iaeaEmergencyBrief.priorityAction}</p>
+              <p>{brief.iaeaEmergencyBrief.shelteringAndKI}</p>
+            </div>
+          </div>
+        ) : (
+          <div className="guard-panel__note" style={{ marginTop: 8 }}>
+            Press Analyze to ground the current solver and plume telemetry into a concise safety
+            brief.
+          </div>
+        )}
       </div>
     </aside>
   );

@@ -1,9 +1,10 @@
-import { useEffect, useRef, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX } from 'react';
 import { appStore, useAppSnapshot } from './store/useAppStore';
 import TopBar from './components/layout/TopBar';
 import InfiniteCanvas from './components/workbench/InfiniteCanvas';
 import ComponentDock from './components/workbench/ComponentDock';
-import FaultCard from './components/workbench/FaultCard';
+import BlockInspector from './components/inspector/BlockInspector';
+import TelemetryBar from './components/workbench/TelemetryBar';
 import SmartInspector from './components/inspector/SmartInspector';
 import ImpactMapView from './components/impact/ImpactMapView';
 import ByokModal from './components/layout/ByokModal';
@@ -18,6 +19,39 @@ export default function App(): JSX.Element {
   const loopStarted = useRef(false);
   const snapshot = useAppSnapshot();
   const isImpact = snapshot.mode === 'impact';
+  const [leftWidth, setLeftWidth] = useState(230);
+  const [rightWidth, setRightWidth] = useState(320);
+  const [bottomHeight, setBottomHeight] = useState(124);
+
+  const startDrag = (
+    axis: 'left' | 'right' | 'bottom',
+    startEvent: React.PointerEvent
+  ): void => {
+    startEvent.preventDefault();
+    const startX = startEvent.clientX;
+    const startY = startEvent.clientY;
+    const initLeft = leftWidth;
+    const initRight = rightWidth;
+    const initBottom = bottomHeight;
+
+    const onMove = (event: PointerEvent): void => {
+      if (axis === 'left') {
+        setLeftWidth(Math.max(180, Math.min(360, initLeft + (event.clientX - startX))));
+      } else if (axis === 'right') {
+        setRightWidth(Math.max(260, Math.min(480, initRight - (event.clientX - startX))));
+      } else {
+        setBottomHeight(Math.max(92, Math.min(260, initBottom - (event.clientY - startY))));
+      }
+    };
+
+    const onUp = (): void => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
 
   useEffect(() => {
     if (loopStarted.current) return;
@@ -34,24 +68,60 @@ export default function App(): JSX.Element {
   }, []);
 
   return (
-    <div className={`app ${isImpact ? 'app--impact' : ''}`}>
+    <div
+      className={`app ${isImpact ? 'app--impact' : ''}`}
+      style={!isImpact ? { gridTemplateColumns: `1fr 4px ${rightWidth}px` } : undefined}
+    >
       <header className="top-bar-zone">
         <TopBar snapshot={snapshot} />
       </header>
       <main className="canvas-zone">
         {/* Both views stay mounted so the workbench viewport survives a visit
             to the impact map. */}
-        <div className={`view-layer ${isImpact ? '' : 'view-layer--active'}`}>
-          <div className="dock-stack">
+        <div
+          className={`view-layer workbench-layer ${isImpact ? '' : 'view-layer--active'}`}
+          style={{ gridTemplateColumns: `${leftWidth}px 4px 1fr` }}
+        >
+          <aside className="left-sidebar" aria-label="Components and Block Inspector">
             <ComponentDock />
-            <FaultCard snapshot={snapshot} />
+            <BlockInspector snapshot={snapshot} />
+          </aside>
+          <div
+            className="resizer-x"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize left sidebar"
+            onPointerDown={(event) => startDrag('left', event)}
+          />
+          <div className="workbench-center">
+            <div className="workbench-canvas-wrap">
+              <InfiniteCanvas snapshot={snapshot} />
+            </div>
+            <div
+              className="resizer-y"
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="Resize telemetry bar"
+              onPointerDown={(event) => startDrag('bottom', event)}
+            />
+            <div style={{ height: `${bottomHeight}px`, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+              <TelemetryBar snapshot={snapshot} />
+            </div>
           </div>
-          <InfiniteCanvas snapshot={snapshot} />
         </div>
         <div className={`view-layer ${isImpact ? 'view-layer--active' : ''}`}>
           <ImpactMapView snapshot={snapshot} />
         </div>
       </main>
+      {!isImpact && (
+        <div
+          className="resizer-x"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize AI panel"
+          onPointerDown={(event) => startDrag('right', event)}
+        />
+      )}
       <aside className="inspector-zone">
         <SmartInspector snapshot={snapshot} />
       </aside>

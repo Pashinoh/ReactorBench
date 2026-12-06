@@ -8,7 +8,15 @@
 
 import type { Controls } from './rk4Solver';
 
-export type BlockKind = 'reactor-core' | 'control-rods' | 'coolant-pump' | 'heat-sink' | 'power-grid';
+export type BlockKind =
+  | 'reactor-core'
+  | 'control-rods'
+  | 'coolant-pump'
+  | 'heat-sink'
+  | 'power-grid'
+  | 'turbine-generator'
+  | 'condenser'
+  | 'feedwater-pump';
 export type PortMedium = 'coolant' | 'steam' | 'control';
 
 export interface PortSpec {
@@ -66,6 +74,33 @@ export const BLOCK_SPECS: readonly BlockSpec[] = [
     label: 'Power Grid',
     summary: 'Takes the steam and delivers electricity.',
     ports: [{ id: 'steam-in', label: 'Steam in', medium: 'steam', direction: 'in' }],
+  },
+  {
+    kind: 'turbine-generator',
+    label: 'Turbine-Gen',
+    summary: 'Expands steam to drive the AC generator.',
+    ports: [
+      { id: 'steam-in', label: 'Steam in', medium: 'steam', direction: 'in' },
+      { id: 'steam-out', label: 'Exhaust', medium: 'steam', direction: 'out' },
+    ],
+  },
+  {
+    kind: 'condenser',
+    label: 'Condenser',
+    summary: 'Condenses exhaust steam back into feedwater.',
+    ports: [
+      { id: 'exhaust-in', label: 'Exhaust in', medium: 'steam', direction: 'in' },
+      { id: 'condensate-out', label: 'Condensate', medium: 'coolant', direction: 'out' },
+    ],
+  },
+  {
+    kind: 'feedwater-pump',
+    label: 'Feedwater Pump',
+    summary: 'Returns condensed water to the steam generator.',
+    ports: [
+      { id: 'suction', label: 'Suction', medium: 'coolant', direction: 'in' },
+      { id: 'discharge', label: 'Discharge', medium: 'coolant', direction: 'out' },
+    ],
   },
 ];
 

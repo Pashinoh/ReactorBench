@@ -6,6 +6,7 @@ import { evaluateTopology } from '../engine/topologyEvaluator';
 import { buildSafetyPayload } from '../engine/safetyAnalyst';
 import {
   DEFAULT_AI_CONFIG,
+  GROQ_MODELS,
   analyzeTelemetry,
   clearAiConfig,
   getAiConfig,
@@ -80,6 +81,7 @@ describe('sessionStorage AI config', () => {
 
     expect(clearAiConfig(storage)).toEqual(DEFAULT_AI_CONFIG);
     expect(getAiConfig(storage)).toEqual(DEFAULT_AI_CONFIG);
+    expect(GROQ_MODELS).toContain('qwen/qwen3.8-27b');
   });
 });
 

@@ -5,8 +5,9 @@ dispersion and dose zoning, a 60 FPS Mode 01 workbench, an advisory client-side 
 and a local MCP server that lets any AI agent drive the same solver.
 
 The repository currently contains the **physics core** (sprint days 1-2), the **advisory surrogate**
-(days 3-4), the **Mode 01 workbench plus the local MCP server** (days 5-6), and the **Mode 02
-impact map plus the data-driven micro-animations** (days 7-8).
+(days 3-4), the **Mode 01 workbench plus the local MCP server** (days 5-6), the **Mode 02
+impact map plus the data-driven micro-animations** (days 7-8), and the **Safety Analyst
+(Zero-Key Demo, Gemini & Groq BYOK, Offline Fallback) plus 3 Guided Missions** (days 9-10).
 
 ## Prerequisites
 
@@ -48,6 +49,8 @@ configuration launches the compiled server with plain `node <absolute path>`.
 | `src/engine/reactorStatus.ts` | The solver-derived safety status (`nominal`, `caution`, `critical`) built from the preset thresholds. |
 | `src/engine/topologyEvaluator.ts` | The five-block catalogue, the medium-tagged port catalogue, the connection rules, the closed-loop detection, and the mapping from a topology to the solver inputs. |
 | `src/engine/plumeField.ts` | The ground-dose field of a release scenario over a metric survey grid: per-cell dose rate and IAEA zone, the highest-dose cell, and the dose at an arbitrary point. Pure TypeScript, no DOM. |
+| `src/engine/safetyAnalyst.ts` | Pure telemetry grounding payload builder, prompt/JSON schema parser, calibrated Zero-Key Demo cache, and offline deterministic brief generator. |
+| `src/engine/missions.ts` | Pure definitions and cumulative progress evaluators for the three Guided Missions. |
 
 `src/data/reactorPresets.json` holds the `MODERN_PWR` and `LEGACY_RBMK` constant sets and is the
 single source of truth for the physics. `src/data/modelWeights.json` holds the trained surrogate

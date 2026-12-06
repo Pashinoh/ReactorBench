@@ -186,6 +186,7 @@ export default function ImpactMapView({ snapshot }: ImpactMapViewProps): JSX.Ele
     const yM = GRID.extentM - ((event.clientY - plotTop) / plotSize) * GRID.extentM;
     if (xM < 0 || xM > GRID.extentM || yM < 0 || yM > GRID.extentM) return;
     setSelected({ xM, yM });
+    appStore.markImpactPointInspected();
   };
 
   const unit = windUnit(scenario.windDirectionDeg);

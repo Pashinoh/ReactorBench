@@ -1,5 +1,6 @@
 import { type JSX } from 'react';
 import { appStore, useAppSnapshot } from '../../store/useAppStore';
+import { GUIDED_MISSIONS, type MissionId } from '../../engine/missions';
 
 interface TopBarProps {
   snapshot: ReturnType<typeof useAppSnapshot>;
@@ -11,7 +12,14 @@ const PRESETS: { id: string; label: string }[] = [
 ];
 
 export default function TopBar({ snapshot }: TopBarProps): JSX.Element {
-  const { presetId, mode, fps, paused, userControls, topology } = snapshot;
+  const { presetId, mode, fps, paused, userControls, topology, activeMissionId, aiConfig } = snapshot;
+
+  const keyBadge =
+    aiConfig.mode === 'groq-byok' && aiConfig.groqKey
+      ? 'API KEY · GROQ'
+      : aiConfig.mode === 'gemini-byok' && aiConfig.geminiKey
+        ? 'API KEY · GEMINI'
+        : 'API KEY';
 
   return (
     <header className="top-bar">
@@ -71,6 +79,27 @@ export default function TopBar({ snapshot }: TopBarProps): JSX.Element {
           ))}
         </select>
 
+        <label htmlFor="top-bar-mission-select" className="preset-select__label">
+          Guided Mission
+        </label>
+        <select
+          id="top-bar-mission-select"
+          name="mission-select"
+          className="preset-select"
+          value={activeMissionId ?? ''}
+          onChange={(event) => {
+            const value = event.target.value;
+            appStore.startMission(value ? (value as MissionId) : null);
+          }}
+        >
+          <option value="">MISSIONS (FREE)</option>
+          {GUIDED_MISSIONS.map((mission) => (
+            <option key={mission.id} value={mission.id}>
+              {mission.title}
+            </option>
+          ))}
+        </select>
+
         <div
           className={`loop-pill ${topology.closedCoolantLoop ? '' : 'loop-pill--open'}`}
           data-loop={topology.closedCoolantLoop ? 'closed' : 'open'}
@@ -98,6 +127,14 @@ export default function TopBar({ snapshot }: TopBarProps): JSX.Element {
           }
         >
           SCRAM
+        </button>
+
+        <button
+          type="button"
+          className="button"
+          onClick={() => appStore.setAiModalOpen(true)}
+        >
+          {keyBadge}
         </button>
 
         <div className="fps-readout" aria-label={`${fps} frames per second`}>

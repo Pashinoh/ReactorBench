@@ -16,5 +16,5 @@
     "noUnusedParameters": true,
     "noEmit": true
   },
-  "include": ["vite.config.ts", "vitest.config.ts", "mcp-server/**/*.ts", "scripts/**/*.ts", "scripts/**/*.mjs"]
+  "include": ["vite.config.ts", "vitest.config.ts", "api/**/*.ts", "mcp-server/**/*.ts", "scripts/**/*.ts", "scripts/**/*.mjs"]
 }

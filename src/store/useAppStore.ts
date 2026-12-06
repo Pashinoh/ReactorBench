@@ -15,7 +15,26 @@ import {
   type ReactorState,
 } from '../engine/rk4Solver';
 import { reactorStatus, type SafetyStatus } from '../engine/reactorStatus';
-import { DEFAULT_RELEASE_SCENARIO, type PlumeScenario } from '../engine/plumeField';
+import {
+  buildPlumeField,
+  DEFAULT_RELEASE_SCENARIO,
+  type PlumeScenario,
+} from '../engine/plumeField';
+import {
+  evaluateMissionProgress,
+  findMission,
+  type MissionId,
+} from '../engine/missions';
+import {
+  buildSafetyPayload,
+  type SafetyGroundingPayload,
+} from '../engine/safetyAnalyst';
+import {
+  clearAiConfig as clearStoredAiConfig,
+  getAiConfig,
+  saveAiConfig as persistAiConfig,
+  type AiConfig,
+} from '../services/aiAdapter';
 import {
   checkConnection,
   evaluateTopology,
@@ -60,6 +79,11 @@ export interface AppSnapshot {
   connections: Connection[];
   topology: TopologyEvaluation;
   selectedBlockId: string | null;
+  activeMissionId: MissionId | null;
+  completedMissionStepIds: string[];
+  inspectedImpactPoint: boolean;
+  aiConfig: AiConfig;
+  aiModalOpen: boolean;
 }
 
 const DEFAULT_PLACED: PlacedBlock[] = [
@@ -103,6 +127,12 @@ class WorkbenchStore {
   private fps = 0;
   private mode: WorkMode = 'workbench';
   private scenario: PlumeScenario = { ...DEFAULT_RELEASE_SCENARIO };
+  private peakPlume = buildPlumeField(this.scenario).peak;
+  private activeMissionId: MissionId | null = null;
+  private completedMissionStepIds: string[] = [];
+  private inspectedImpactPoint = false;
+  private aiConfig: AiConfig = getAiConfig();
+  private aiModalOpen = false;
 
   private readonly buffer = new TelemetryBuffer();
   private readonly listeners = new Set<() => void>();
@@ -140,10 +170,41 @@ class WorkbenchStore {
       })),
       topology: { ...this.topology },
       selectedBlockId: this.selectedBlockId,
+      activeMissionId: this.activeMissionId,
+      completedMissionStepIds: [...this.completedMissionStepIds],
+      inspectedImpactPoint: this.inspectedImpactPoint,
+      aiConfig: { ...this.aiConfig },
+      aiModalOpen: this.aiModalOpen,
     };
   }
 
+  private refreshMissionProgress(): void {
+    if (!this.activeMissionId) {
+      this.completedMissionStepIds = [];
+      return;
+    }
+    this.completedMissionStepIds = evaluateMissionProgress(
+      this.activeMissionId,
+      {
+        presetId: this.presetId,
+        mode: this.mode,
+        status: reactorStatus(this.preset, this.state),
+        closedCoolantLoop: this.topology.closedCoolantLoop,
+        rodControlConnected: this.topology.rodControlConnected,
+        gridConnected: this.topology.gridConnected,
+        pumpFailed: this.userControls.pumpFailed,
+        scram: this.userControls.scram,
+        thermalPowerMW: this.state.thermalPowerW / 1e6,
+        stabilityClass: this.scenario.stabilityClass,
+        windDirectionDeg: this.scenario.windDirectionDeg,
+        inspectedPoint: this.inspectedImpactPoint,
+      },
+      this.completedMissionStepIds,
+    );
+  }
+
   private publish(): void {
+    this.refreshMissionProgress();
     this.snapshot = this.buildSnapshot();
     for (const listener of this.listeners) listener();
   }
@@ -262,7 +323,82 @@ class WorkbenchStore {
 
   updateScenario = (patch: Partial<PlumeScenario>): void => {
     this.scenario = { ...this.scenario, ...patch };
+    this.peakPlume = buildPlumeField(this.scenario).peak;
     this.publish();
+  };
+
+  markImpactPointInspected = (): void => {
+    this.inspectedImpactPoint = true;
+    this.publish();
+  };
+
+  startMission = (missionId: MissionId | null): void => {
+    if (!missionId) {
+      this.activeMissionId = null;
+      this.completedMissionStepIds = [];
+      this.publish();
+      return;
+    }
+    const mission = findMission(missionId);
+    this.activeMissionId = missionId;
+    this.completedMissionStepIds = [];
+    this.inspectedImpactPoint = false;
+    this.mode = mission.initialMode;
+
+    const preset = REACTOR_PRESETS[mission.initialPresetId];
+    if (preset) {
+      this.presetId = mission.initialPresetId;
+      this.preset = preset;
+      this.state = createInitialState(preset);
+      this.prediction = null;
+      this.buffer.clear();
+    }
+
+    this.placed = DEFAULT_PLACED.map((block) => ({ ...block }));
+    this.connections = DEFAULT_CONNECTIONS.map((connection) => ({
+      from: { ...connection.from },
+      to: { ...connection.to },
+    }));
+    this.userControls = { ...DEFAULT_USER_CONTROLS };
+    this.selectedBlockId = null;
+    this.refreshTopology();
+    this.publish();
+  };
+
+  setAiModalOpen = (open: boolean): void => {
+    this.aiModalOpen = open;
+    this.publish();
+  };
+
+  saveAiConfig = (config: AiConfig): void => {
+    this.aiConfig = persistAiConfig(config);
+    this.publish();
+  };
+
+  clearAiConfig = (): void => {
+    this.aiConfig = clearStoredAiConfig();
+    this.publish();
+  };
+
+  buildCurrentSafetyPayload = (): SafetyGroundingPayload => {
+    return buildSafetyPayload({
+      preset: this.preset,
+      status: reactorStatus(this.preset, this.state),
+      telemetry: {
+        timeS: this.state.timeS,
+        thermalPowerW: this.state.thermalPowerW,
+        electricPowerW: this.state.electricPowerW,
+        fuelTempC: this.state.fuelTempC,
+        coolantTempC: this.state.coolantTempC,
+        voidFraction: this.state.voidFraction,
+        reactivity: this.state.reactivity,
+      },
+      prediction: this.prediction,
+      userControls: this.userControls,
+      topology: this.topology,
+      scenario: this.scenario,
+      peakPlume: this.peakPlume,
+    });
   };
 
   selectBlock = (blockId: string | null): void => {

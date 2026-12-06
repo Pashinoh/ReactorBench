@@ -76,7 +76,7 @@ describe('generator output per client', () => {
     expect(entry.type).toBe('local');
     expect(Array.isArray(entry.command)).toBe(true);
     expect(entry.command[1]).toContain('mcp-server');
-    expect(entry.cwd).toContain('ReactorBench');
+    expect(entry.cwd).toBe(PACKAGE_ROOT);
     expect(entry.environment).toEqual({});
     expect(entry.protocol).toBe('legacy');
   });

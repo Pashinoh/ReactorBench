@@ -8,11 +8,17 @@ interface SmartInspectorProps {
 
 type TelemetryChannel = 'fuelTempC' | 'thermalPowerW' | 'coolantTempC' | 'reactivity';
 
-const CHANNELS: { id: TelemetryChannel; label: string; unit: string; colour: string }[] = [
-  { id: 'fuelTempC', label: 'FUEL TEMP', unit: '°C', colour: 'var(--status-critical)' },
-  { id: 'thermalPowerW', label: 'THERMAL POWER', unit: 'MW', colour: 'var(--medium-steam)' },
-  { id: 'coolantTempC', label: 'COOLANT TEMP', unit: '°C', colour: 'var(--medium-coolant)' },
-  { id: 'reactivity', label: 'REACTIVITY', unit: 'ρ', colour: 'var(--accent-tactical)' },
+const CHANNELS: {
+  id: TelemetryChannel;
+  label: string;
+  unit: string;
+  cssVar: string;
+  fallbackColour: string;
+}[] = [
+  { id: 'fuelTempC', label: 'FUEL TEMP', unit: '°C', cssVar: '--status-critical', fallbackColour: '#EF4444' },
+  { id: 'thermalPowerW', label: 'THERMAL POWER', unit: 'MW', cssVar: '--medium-steam', fallbackColour: '#FBBF24' },
+  { id: 'coolantTempC', label: 'COOLANT TEMP', unit: '°C', cssVar: '--medium-coolant', fallbackColour: '#38BDF8' },
+  { id: 'reactivity', label: 'REACTIVITY', unit: 'ρ', cssVar: '--accent-tactical', fallbackColour: '#F16D34' },
 ];
 
 export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.Element {
@@ -27,6 +33,7 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
 
   const scopeRef = useRef<HTMLCanvasElement>(null);
   const scopeSizeRef = useRef<{ width: number; height: number } | null>(null);
+  const channelColoursRef = useRef<string[] | null>(null);
 
   const drawScope = useCallback((): void => {
     const canvas = scopeRef.current;
@@ -52,12 +59,20 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
     }
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
 
     const buffer = appStore.getBuffer();
     const count = buffer.length;
     if (count === 0) return;
 
-    ctx.clearRect(0, 0, width, height);
+    // Canvas 2D ignores CSS var(...) strings, so resolve root tokens once and cache.
+    if (!channelColoursRef.current) {
+      const styles = getComputedStyle(document.documentElement);
+      channelColoursRef.current = CHANNELS.map(
+        (channel) => styles.getPropertyValue(channel.cssVar).trim() || channel.fallbackColour
+      );
+    }
+    const resolvedColours = channelColoursRef.current;
 
     const padding = 24;
     const plotWidth = width - padding * 2;
@@ -83,8 +98,9 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
     CHANNELS.forEach((channel, channelIndex) => {
       const { min, span } = minMax[channelIndex];
       const series = buffer.series(channel.id);
+      const colour = resolvedColours[channelIndex];
 
-      ctx.strokeStyle = channel.colour;
+      ctx.strokeStyle = colour;
       ctx.globalAlpha = 0.9;
       ctx.beginPath();
 
@@ -100,7 +116,7 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
       ctx.globalAlpha = 1;
 
       const latest = buffer.latest(channel.id);
-      ctx.fillStyle = channel.colour;
+      ctx.fillStyle = colour;
       // CSS custom properties are not valid inside a canvas font string, so the
       // monospace stack is written out literally here.
       ctx.font = 'bold 11px "Courier New", Courier, monospace';
@@ -270,7 +286,7 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
 
             {block.kind === 'power-grid' && (
               <p style={{ fontSize: '11px', color: 'var(--text-steel)', margin: 0 }}>
-                Receives steam from the reactor core. Grid connected:
+                Receives steam from the reactor core. Grid connected:{' '}
                 {topology.gridConnected ? 'yes' : 'no'}.
               </p>
             )}

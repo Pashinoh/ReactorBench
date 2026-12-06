@@ -85,4 +85,38 @@ describe('guided missions and safety payload', () => {
     expect(payload.solverStatus).toBe('nominal');
     expect(payload.telemetry.closedCoolantLoop).toBe(true);
   });
+
+  it('exports and applies a shared configuration cleanly', () => {
+    appStore.startMission('mission-closed-loop');
+    appStore.setPreset('LEGACY_RBMK');
+    appStore.setMode('impact');
+    appStore.updateScenario({ stabilityClass: 'F', windDirectionDeg: 135 });
+    const exported = appStore.exportShareConfig();
+
+    appStore.resetLayout();
+    appStore.setPreset('MODERN_PWR');
+    appStore.setMode('workbench');
+
+    appStore.applySharedConfig(exported);
+    const snap = appStore.getSnapshot();
+    expect(snap.presetId).toBe('LEGACY_RBMK');
+    expect(snap.mode).toBe('impact');
+    expect(snap.scenario.stabilityClass).toBe('F');
+    expect(snap.scenario.windDirectionDeg).toBe(135);
+    expect(snap.deliveredEnergyJ).toBe(0);
+  });
+
+  it('resets active faults and simulation state via resetSimulation', () => {
+    appStore.togglePumpFailed();
+    appStore.toggleHeatSinkDisconnected();
+    appStore.toggleScram();
+    expect(appStore.getSnapshot().userControls.pumpFailed).toBe(true);
+
+    appStore.resetSimulation();
+    const snap = appStore.getSnapshot();
+    expect(snap.userControls.pumpFailed).toBe(false);
+    expect(snap.userControls.heatSinkDisconnected).toBe(false);
+    expect(snap.userControls.scram).toBe(false);
+    expect(snap.telemetry.timeS).toBe(0);
+  });
 });

@@ -3,9 +3,11 @@ import { appStore, useAppSnapshot } from './store/useAppStore';
 import TopBar from './components/layout/TopBar';
 import InfiniteCanvas from './components/workbench/InfiniteCanvas';
 import ComponentDock from './components/workbench/ComponentDock';
+import FaultCard from './components/workbench/FaultCard';
 import SmartInspector from './components/inspector/SmartInspector';
 import ImpactMapView from './components/impact/ImpactMapView';
 import ByokModal from './components/layout/ByokModal';
+import { decodeShareHash } from './utils/urlHashCodec';
 
 /**
  * The render loop (60 FPS physics + oscilloscope) lives outside React and is
@@ -19,6 +21,10 @@ export default function App(): JSX.Element {
 
   useEffect(() => {
     if (loopStarted.current) return;
+    if (typeof window !== 'undefined' && window.location.hash) {
+      const shared = decodeShareHash(window.location.hash);
+      if (shared) appStore.applySharedConfig(shared);
+    }
     appStore.start();
     loopStarted.current = true;
     return () => {
@@ -36,7 +42,10 @@ export default function App(): JSX.Element {
         {/* Both views stay mounted so the workbench viewport survives a visit
             to the impact map. */}
         <div className={`view-layer ${isImpact ? '' : 'view-layer--active'}`}>
-          <ComponentDock />
+          <div className="dock-stack">
+            <ComponentDock />
+            <FaultCard snapshot={snapshot} />
+          </div>
           <InfiniteCanvas snapshot={snapshot} />
         </div>
         <div className={`view-layer ${isImpact ? 'view-layer--active' : ''}`}>

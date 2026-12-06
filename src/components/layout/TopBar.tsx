@@ -12,7 +12,7 @@ const PRESETS: { id: string; label: string }[] = [
 ];
 
 export default function TopBar({ snapshot }: TopBarProps): JSX.Element {
-  const { presetId, mode, fps, paused, userControls, topology, activeMissionId, aiConfig } = snapshot;
+  const { presetId, mode, paused, userControls, activeMissionId, aiConfig } = snapshot;
 
   const keyBadge =
     aiConfig.mode === 'groq-byok' && aiConfig.groqKey
@@ -100,14 +100,6 @@ export default function TopBar({ snapshot }: TopBarProps): JSX.Element {
           ))}
         </select>
 
-        <div
-          className={`loop-pill ${topology.closedCoolantLoop ? '' : 'loop-pill--open'}`}
-          data-loop={topology.closedCoolantLoop ? 'closed' : 'open'}
-        >
-          <span className="loop-pill__dot" aria-hidden="true"></span>
-          {topology.closedCoolantLoop ? 'LOOP CLOSED' : 'LOOP OPEN'}
-        </div>
-
         <button
           className="button"
           onClick={() => appStore.togglePause()}
@@ -136,10 +128,6 @@ export default function TopBar({ snapshot }: TopBarProps): JSX.Element {
         >
           {keyBadge}
         </button>
-
-        <div className="fps-readout" aria-label={`${fps} frames per second`}>
-          {fps} FPS
-        </div>
       </div>
     </header>
   );

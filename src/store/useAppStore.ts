@@ -87,11 +87,11 @@ export interface AppSnapshot {
 }
 
 const DEFAULT_PLACED: PlacedBlock[] = [
-  { id: 'block-reactor-core', kind: 'reactor-core', x: 200, y: 220 },
-  { id: 'block-control-rods', kind: 'control-rods', x: 200, y: 60 },
-  { id: 'block-heat-sink', kind: 'heat-sink', x: 460, y: 220 },
-  { id: 'block-coolant-pump', kind: 'coolant-pump', x: 460, y: 420 },
-  { id: 'block-power-grid', kind: 'power-grid', x: 720, y: 220 },
+  { id: 'block-reactor-core', kind: 'reactor-core', x: 180, y: 210 },
+  { id: 'block-control-rods', kind: 'control-rods', x: 180, y: 30 },
+  { id: 'block-heat-sink', kind: 'heat-sink', x: 440, y: 210 },
+  { id: 'block-coolant-pump', kind: 'coolant-pump', x: 310, y: 380 },
+  { id: 'block-power-grid', kind: 'power-grid', x: 700, y: 210 },
 ];
 
 const DEFAULT_CONNECTIONS: Connection[] = [

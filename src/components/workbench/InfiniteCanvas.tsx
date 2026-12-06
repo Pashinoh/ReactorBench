@@ -1,72 +1,55 @@
-import React, {
-  type DragEvent,
-  type JSX,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type JSX, useCallback, useEffect, useRef, useState } from 'react';
 import { appStore, type AppSnapshot } from '../../store/useAppStore';
 import { clampZoom, screenToWorld, snapToGrid, type Viewport } from '../../store/viewport';
 import {
-  BLOCK_SPECS,
   blockSpec,
   solverControls,
   type BlockKind,
   type PlacedBlock,
   type PortRef,
 } from '../../engine/topologyEvaluator';
-import { bubbleCount, coolantPipeColour, thermalFill } from './thermalScale';
+import { coolantPipeColour } from './thermalScale';
+import { ReactorVesselSvg } from '../schematic/ReactorVesselSvg';
+import { PrimaryPumpSvg } from '../schematic/PrimaryPumpSvg';
+import { SteamGeneratorSvg } from '../schematic/SteamGeneratorSvg';
+import { PowerGridSvg } from '../schematic/PowerGridSvg';
+import { PressurizerSvg } from '../schematic/PressurizerSvg';
+import { TurbineGeneratorSvg } from '../schematic/TurbineGeneratorSvg';
+import { CondenserSvg } from '../schematic/CondenserSvg';
+import { FeedwaterPumpSvg } from '../schematic/FeedwaterPumpSvg';
 
 interface InfiniteCanvasProps {
   snapshot: AppSnapshot;
 }
 
-const BLOCK_WIDTH = 140;
-const BLOCK_HEIGHT = 100;
+const BLOCK_WIDTH = 120;
+const BLOCK_HEIGHT = 120;
 const PORT_RADIUS = 6;
 const GRID_SIZE = 20;
 
-/** Max characters per wrapped summary line. */
-const SUMMARY_MAX_CHARS = 26;
+type PortSide = 'top' | 'bottom' | 'left' | 'right';
 
-/** Vertical gap between wrapped summary lines in px. */
-const SUMMARY_LINE_GAP = 12;
+interface PortOffset {
+  portId: string;
+  cx: number;
+  cy: number;
+  side: PortSide;
+}
 
-/** Fuel strip inside the reactor core block. */
-const CORE_STRIP_X = 12;
-const CORE_STRIP_Y = 68;
-const CORE_STRIP_HEIGHT = 28;
-const CORE_STRIP_VALUE_WIDTH = 54;
+function wirePath(
+  from: PortOffset & { x: number; y: number },
+  to: PortOffset & { x: number; y: number }
+): string {
+  const dx = Math.abs(to.x - from.x);
+  const dy = Math.abs(to.y - from.y);
+  const offset = Math.max(40, Math.min(120, Math.max(dx, dy) * 0.45));
 
-/** Control rod bars drawn inside the core strip. */
-const ROD_WIDTH = 6;
-const ROD_HEIGHT = 10;
-const ROD_OFFSETS = [8, 22, 36, 50];
+  const c1x = from.x + (from.side === 'right' ? offset : from.side === 'left' ? -offset : 0);
+  const c1y = from.y + (from.side === 'bottom' ? offset : from.side === 'top' ? -offset : 0);
+  const c2x = to.x + (to.side === 'right' ? offset : to.side === 'left' ? -offset : 0);
+  const c2y = to.y + (to.side === 'bottom' ? offset : to.side === 'top' ? -offset : 0);
 
-/**
- * Split a summary into at most two lines, breaking on word boundaries so words
- * are never cut mid-word. If the summary fits in one line it stays on one line;
- * if it needs a third line it is dropped cleanly by the block's clip path.
- */
-function wrapSummary(summary: string): string[] {
-  const words = summary.split(/\s+/);
-  const lines: string[] = [];
-  let current = '';
-
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (candidate.length <= SUMMARY_MAX_CHARS) {
-      current = candidate;
-    } else {
-      if (current) lines.push(current);
-      current = word;
-      if (lines.length === 2) break;
-    }
-  }
-  if (current && lines.length < 2) lines.push(current);
-
-  return lines;
+  return `M${from.x},${from.y} C${c1x},${c1y} ${c2x},${c2y} ${to.x},${to.y}`;
 }
 
 export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.Element {
@@ -76,25 +59,56 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
   const gridPatternRef = useRef<SVGPatternElement>(null);
   const blocksById = new Map(placed.map((block) => [block.id, block]));
 
-  // The solver's own view of the controls drives the visuals, so a disconnected
-  // rod drive or an open coolant loop shows what the solver actually does.
   const controls = solverControls(topology, userControls);
   const rodInsertion = userControls.scram ? 1 : controls.rodInsertion;
-  const bubbles = bubbleCount(telemetry.voidFraction);
-  const coreFill = thermalFill(telemetry.fuelTempC);
   const pipeColour = coolantPipeColour(telemetry.fuelTempC);
   const flowDurationS = Math.min(6, 0.6 / Math.max(controls.pumpFlowMultiplier, 0.05));
+  const thermalMw = telemetry.thermalPowerW / 1e6;
+  const primaryPressureBar = Math.max(80, Math.min(175, 155 + (telemetry.coolantTempC - 315) * 0.4));
 
-  // Viewport lives in a ref so pan/zoom (60 Hz) never touches React state.
   const viewportRef = useRef<Viewport>({ panX: 0, panY: 0, zoom: 1 });
-
   const isPanning = useRef(false);
   const panStart = useRef({ x: 0, y: 0 });
   const viewportStart = useRef<Viewport>({ panX: 0, panY: 0, zoom: 1 });
 
   const wireMode = useRef(false);
   const wireFrom = useRef<(PortRef & { direction: 'in' | 'out' }) | null>(null);
+  const [pendingPort, setPendingPort] = useState<(PortRef & { direction: 'in' | 'out' }) | null>(
+    null
+  );
+  const [wireCursor, setWireCursor] = useState<{ x: number; y: number } | null>(null);
+  const [hoveredWireKey, setHoveredWireKey] = useState<string | null>(null);
+  const [cutHoverKey, setCutHoverKey] = useState<string | null>(null);
   const [connectionProblem, setConnectionProblem] = useState<string | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    kind: 'wire' | 'block' | 'canvas';
+    from?: PortRef;
+    to?: PortRef;
+    blockId?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        wireMode.current = false;
+        wireFrom.current = null;
+        setPendingPort(null);
+        setWireCursor(null);
+        setContextMenu(null);
+      } else if (
+        (event.key === 'Delete' || event.key === 'Backspace') &&
+        selectedBlockId &&
+        !(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)
+      ) {
+        appStore.removeBlock(selectedBlockId);
+        appStore.selectBlock(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedBlockId]);
 
   const applyViewport = useCallback((): void => {
     const viewport = viewportRef.current;
@@ -111,39 +125,27 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
     applyViewport();
   }, [applyViewport, placed, connections]);
 
-  /* ---------- Viewport navigation ---------- */
-
   const handleWheel = useCallback(
     (event: React.WheelEvent): void => {
       event.preventDefault();
-      // svgRef.current is set once the canvas mounts; a wheel event cannot fire
-      // before the element is attached to the document.
-      const svg = svgRef.current!;
-      const point = svg.createSVGPoint();
-      point.x = event.clientX;
-      point.y = event.clientY;
-      // getScreenCTM() returns null only for SVG elements not in the document;
-      // this canvas is always mounted when the handler runs.
-      const screen = point.matrixTransform(svg.getScreenCTM()!.inverse());
-
+      const svg = svgRef.current;
+      if (!svg) return;
+      const rect = svg.getBoundingClientRect();
+      const screen = { x: event.clientX - rect.left, y: event.clientY - rect.top };
       const nextZoom = clampZoom(viewportRef.current.zoom * (event.deltaY > 0 ? 0.9 : 1 / 0.9));
       const world = screenToWorld(viewportRef.current, screen.x, screen.y);
-      const updated: Viewport = {
+      viewportRef.current = {
         zoom: nextZoom,
         panX: screen.x - world.x * nextZoom,
         panY: screen.y - world.y * nextZoom,
       };
-      viewportRef.current = updated;
       applyViewport();
     },
     [applyViewport]
   );
 
-  // React attaches wheel listeners as passive by default, so preventDefault()
-  // inside onWheel is ignored and the page scrolls instead of zooming. Register
-  // the handler imperatively with passive: false so cursor-centred zoom works.
   useEffect(() => {
-    const container = svgRef.current?.parentElement;
+    const container = svgRef.current;
     if (!container) return;
     const handler = (event: WheelEvent): void => {
       handleWheel(event as unknown as React.WheelEvent);
@@ -152,139 +154,171 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
     return () => container.removeEventListener('wheel', handler);
   }, [handleWheel]);
 
-  const handlePointerDown = useCallback(
-    (event: React.PointerEvent): void => {
-      if (event.button !== 0) return;
-      const target = event.target as HTMLElement;
-      if (target.closest('.port, .block-node')) return;
-      wireMode.current = false;
-      wireFrom.current = null;
-      isPanning.current = true;
-      panStart.current = { x: event.clientX, y: event.clientY };
-      viewportStart.current = viewportRef.current;
-      (event.target as Element).setPointerCapture(event.pointerId);
-    },
-    []
-  );
+  const handlePointerDown = useCallback((event: React.PointerEvent): void => {
+    if (event.button !== 0) return;
+    setContextMenu(null);
+    const target = event.target as HTMLElement;
+    if (target.closest('.port, .block-node, .context-menu, .wire-cut-btn')) return;
+    wireMode.current = false;
+    wireFrom.current = null;
+    setPendingPort(null);
+    setWireCursor(null);
+    isPanning.current = true;
+    panStart.current = { x: event.clientX, y: event.clientY };
+    viewportStart.current = viewportRef.current;
+    (event.target as Element).setPointerCapture(event.pointerId);
+  }, []);
 
   const handlePointerMove = useCallback(
     (event: React.PointerEvent): void => {
+      if (wireMode.current && svgRef.current) {
+        const rect = svgRef.current.getBoundingClientRect();
+        const world = screenToWorld(
+          viewportRef.current,
+          event.clientX - rect.left,
+          event.clientY - rect.top
+        );
+        setWireCursor(world);
+      }
       if (!isPanning.current) return;
-      const updated: Viewport = {
+      viewportRef.current = {
         zoom: viewportStart.current.zoom,
         panX: viewportStart.current.panX + (event.clientX - panStart.current.x),
         panY: viewportStart.current.panY + (event.clientY - panStart.current.y),
       };
-      viewportRef.current = updated;
       applyViewport();
     },
     [applyViewport]
   );
 
-  const handlePointerUp = useCallback((): void => {
+  const handlePointerUp = useCallback((event: React.PointerEvent): void => {
+    if (!isPanning.current) return;
     isPanning.current = false;
+    try {
+      (event.target as Element).releasePointerCapture(event.pointerId);
+    } catch {
+      // ignore
+    }
   }, []);
 
-  /* ---------- Block placement from dock drop ---------- */
-
-  const handleDrop = useCallback(
-    (event: DragEvent): void => {
-      event.preventDefault();
-      const kind = event.dataTransfer.getData('text/plain') as BlockKind;
-      if (!kind || !BLOCK_SPECS.some((spec) => spec.kind === kind)) return;
-      // svgRef.current is set once the canvas mounts; a drop cannot fire before
-      // the element is attached to the document.
-      const svg = svgRef.current!;
-      const point = svg.createSVGPoint();
-      point.x = event.clientX;
-      point.y = event.clientY;
-      // getScreenCTM() returns null only for SVG elements not in the document;
-      // this canvas is always mounted when the handler runs.
-      const screen = point.matrixTransform(svg.getScreenCTM()!.inverse());
-      const world = screenToWorld(viewportRef.current, screen.x, screen.y);
-      appStore.placeBlock(kind, snapToGrid(world.x), snapToGrid(world.y));
-    },
-    []
-  );
-
-  const handleDragOver = useCallback((event: DragEvent): void => {
+  const handleDragOver = (event: React.DragEvent): void => {
     event.preventDefault();
-  }, []);
+    event.dataTransfer.dropEffect = 'move';
+  };
 
-  /* ---------- Block drag (move) ---------- */
+  const handleDrop = (event: React.DragEvent): void => {
+    event.preventDefault();
+    const kind = event.dataTransfer.getData('text/plain') as BlockKind;
+    if (!kind) return;
+    const svg = svgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const world = screenToWorld(
+      viewportRef.current,
+      event.clientX - rect.left,
+      event.clientY - rect.top
+    );
+    appStore.placeBlock(kind, snapToGrid(world.x), snapToGrid(world.y));
+  };
 
   const handleBlockPointerDown = useCallback(
     (event: React.PointerEvent, block: PlacedBlock): void => {
-      event.stopPropagation();
       if (event.button !== 0) return;
+      const target = event.target as HTMLElement;
+      if (target.closest('.port, .block-remove')) return;
+      event.stopPropagation();
+      setContextMenu(null);
       appStore.selectBlock(block.id);
-      isPanning.current = false;
-      const start = { x: block.x, y: block.y };
-      const startPointer = { x: event.clientX, y: event.clientY };
 
-      const move = (pointer: PointerEvent): void => {
+      const startPointer = { x: event.clientX, y: event.clientY };
+      const startPos = { x: block.x, y: block.y };
+
+      const onMove = (pointer: PointerEvent): void => {
         const dx = (pointer.clientX - startPointer.x) / viewportRef.current.zoom;
         const dy = (pointer.clientY - startPointer.y) / viewportRef.current.zoom;
         appStore.moveBlock(
           block.id,
-          snapToGrid(start.x + dx),
-          snapToGrid(start.y + dy)
+          snapToGrid(startPos.x + dx),
+          snapToGrid(startPos.y + dy)
         );
       };
 
-      const up = (): void => {
-        window.removeEventListener('pointermove', move as EventListener);
-        window.removeEventListener('pointerup', up as EventListener);
+      const onUp = (): void => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
       };
 
-      window.addEventListener('pointermove', move as EventListener);
-      window.addEventListener('pointerup', up as EventListener);
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
     },
     []
   );
-
-  const handleBlockRemove = useCallback(
-    (event: React.MouseEvent, blockId: string): void => {
-      event.stopPropagation();
-      appStore.removeBlock(blockId);
-      appStore.selectBlock(null);
-    },
-    []
-  );
-
-  /* ---------- Port wiring ---------- */
 
   const portOffsets = useCallback(
-    (spec: ReturnType<typeof blockSpec>): { portId: string; cx: number; cy: number }[] => {
-      const outputs = spec.ports.filter((port) => port.direction === 'out');
-      const inputs = spec.ports.filter((port) => port.direction === 'in');
-      const positions: { portId: string; cx: number; cy: number }[] = [];
+    (spec: ReturnType<typeof blockSpec>): PortOffset[] => {
+      const custom: Record<string, Record<string, PortOffset>> = {
+        'control-rods': {
+          'rod-drive': { portId: 'rod-drive', cx: 60, cy: 112, side: 'bottom' },
+        },
+        'reactor-core': {
+          'rod-drive': { portId: 'rod-drive', cx: 60, cy: 8, side: 'top' },
+          'coolant-in': { portId: 'coolant-in', cx: 12, cy: 78, side: 'left' },
+          'coolant-out': { portId: 'coolant-out', cx: 108, cy: 42, side: 'right' },
+          'steam-out': { portId: 'steam-out', cx: 108, cy: 78, side: 'right' },
+        },
+        'heat-sink': {
+          'hot-in': { portId: 'hot-in', cx: 12, cy: 60, side: 'left' },
+          'cold-out': { portId: 'cold-out', cx: 60, cy: 106, side: 'bottom' },
+        },
+        'coolant-pump': {
+          suction: { portId: 'suction', cx: 108, cy: 30, side: 'right' },
+          discharge: { portId: 'discharge', cx: 12, cy: 60, side: 'left' },
+        },
+        'power-grid': {
+          'steam-in': { portId: 'steam-in', cx: 12, cy: 60, side: 'left' },
+        },
+        'turbine-generator': {
+          'steam-in': { portId: 'steam-in', cx: 14, cy: 60, side: 'left' },
+          'steam-out': { portId: 'steam-out', cx: 60, cy: 106, side: 'bottom' },
+        },
+        condenser: {
+          'exhaust-in': { portId: 'exhaust-in', cx: 60, cy: 14, side: 'top' },
+          'condensate-out': { portId: 'condensate-out', cx: 14, cy: 60, side: 'left' },
+        },
+        'feedwater-pump': {
+          suction: { portId: 'suction', cx: 106, cy: 60, side: 'right' },
+          discharge: { portId: 'discharge', cx: 14, cy: 60, side: 'left' },
+        },
+      };
 
-      outputs.forEach((port, index) => {
-        positions.push({
-          portId: port.id,
-          cx: BLOCK_WIDTH * ((index + 1) / (outputs.length + 1)),
-          cy: BLOCK_HEIGHT + PORT_RADIUS,
-        });
-      });
-      inputs.forEach((port, index) => {
-        positions.push({
-          portId: port.id,
-          cx: BLOCK_WIDTH * ((index + 1) / (inputs.length + 1)),
-          cy: -PORT_RADIUS,
-        });
-      });
-      return positions;
+      const kindMap = custom[spec.kind];
+      if (kindMap) {
+        return spec.ports.map(
+          (port) =>
+            kindMap[port.id] ?? {
+              portId: port.id,
+              cx: 60,
+              cy: port.direction === 'out' ? 112 : 8,
+              side: port.direction === 'out' ? 'bottom' : 'top',
+            }
+        );
+      }
+      return spec.ports.map((port) => ({
+        portId: port.id,
+        cx: 60,
+        cy: port.direction === 'out' ? 112 : 8,
+        side: port.direction === 'out' ? 'bottom' : 'top',
+      }));
     },
     []
   );
 
   const portPosition = useCallback(
-    (block: PlacedBlock, portId: string): { cx: number; cy: number } | null => {
+    (block: PlacedBlock, portId: string): (PortOffset & { x: number; y: number }) | null => {
       const spec = blockSpec(block.kind);
       const entry = portOffsets(spec).find((o) => o.portId === portId);
       if (!entry) return null;
-      return { cx: block.x + entry.cx, cy: block.y + entry.cy };
+      return { ...entry, x: block.x + entry.cx, y: block.y + entry.cy };
     },
     [portOffsets]
   );
@@ -296,57 +330,50 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
       if (!wireMode.current) {
         wireMode.current = true;
         wireFrom.current = { blockId, portId, direction };
+        setPendingPort({ blockId, portId, direction });
+        const block = blocksById.get(blockId);
+        const pos = block ? portPosition(block, portId) : null;
+        if (pos) setWireCursor({ x: pos.x, y: pos.y });
         appStore.selectBlock(blockId);
         return;
       }
 
-      // wireMode.current is only true when wireFrom.current has just been set,
-      // so the assertion is safe here.
-      const from = wireFrom.current!;
-
-      // Same port clicked twice -> remove an existing connection on that port.
-      if (from.blockId === blockId && from.portId === portId) {
+      const from = wireFrom.current;
+      wireMode.current = false;
+      wireFrom.current = null;
+      setPendingPort(null);
+      setWireCursor(null);
+      if (!from || (from.blockId === blockId && from.portId === portId)) {
         const existing = connections.find(
           (c) =>
             (c.from.blockId === blockId && c.from.portId === portId) ||
             (c.to.blockId === blockId && c.to.portId === portId)
         );
         if (existing) appStore.disconnect(existing.from, existing.to);
-        wireMode.current = false;
-        wireFrom.current = null;
         return;
       }
 
-      if (from.direction === 'out' && direction === 'out') {
-        wireFrom.current = { blockId, portId, direction };
-        return;
-      }
+      const sourceBlock = blocksById.get(from.blockId);
+      const targetBlock = blocksById.get(blockId);
+      if (!sourceBlock || !targetBlock) return;
 
-      // Orient out -> in when the user clicked an input port first and an output second.
-      const problem =
-        from.direction === 'in' && direction === 'out'
-          ? appStore.connect({ blockId, portId }, { blockId: from.blockId, portId: from.portId })
-          : appStore.connect({ blockId: from.blockId, portId: from.portId }, { blockId, portId });
-      wireMode.current = false;
-      wireFrom.current = null;
-      setConnectionProblem(problem ? problem.message : null);
+      const reversed = from.direction === 'in' && direction === 'out';
+      const error = reversed
+        ? appStore.connect({ blockId, portId }, { blockId: from.blockId, portId: from.portId })
+        : appStore.connect({ blockId: from.blockId, portId: from.portId }, { blockId, portId });
+
+      if (error) {
+        setConnectionProblem(error.message);
+        window.setTimeout(() => setConnectionProblem(null), 2600);
+      }
     },
-    [connections]
+    [blocksById, connections, portPosition]
   );
 
-  /* ---------- Render ---------- */
-
   const connectionColour = (medium: string): string => {
-    switch (medium) {
-      case 'coolant':
-        return 'var(--medium-coolant)';
-      case 'steam':
-        return 'var(--medium-steam)';
-      case 'control':
-        return 'var(--medium-control)';
-      default:
-        return 'var(--border-hairline)';
-    }
+    if (medium === 'coolant') return 'var(--medium-coolant)';
+    if (medium === 'steam') return 'var(--medium-steam)';
+    return '#A855F7';
   };
 
   return (
@@ -355,14 +382,26 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
       onDrop={handleDrop}
       onDragOver={handleDragOver}
       onPointerDown={handlePointerDown}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        if (wireMode.current) {
+          wireMode.current = false;
+          wireFrom.current = null;
+          setPendingPort(null);
+          setWireCursor(null);
+          return;
+        }
+        const rect = event.currentTarget.getBoundingClientRect();
+        setContextMenu({
+          x: event.clientX - rect.left,
+          y: event.clientY - rect.top,
+          kind: 'canvas',
+        });
+      }}
       style={{ touchAction: 'none' }}
     >
       {connectionProblem && (
-        <div
-          className="connection-notice"
-          role="alert"
-          aria-live="polite"
-        >
+        <div className="connection-notice" role="alert" aria-live="polite">
           Connection refused: {connectionProblem}
         </div>
       )}
@@ -377,28 +416,40 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
       >
         <defs>
           <pattern
-            ref={gridPatternRef}
-            id="swiss-dot-grid"
-            x="0"
-            y="0"
+            id="blueprint-minor-grid"
             width={GRID_SIZE}
             height={GRID_SIZE}
             patternUnits="userSpaceOnUse"
           >
-            <circle cx="10" cy="10" r="1" fill="var(--border-hairline)" opacity="0.4" />
+            <path
+              d={`M ${GRID_SIZE} 0 L 0 0 0 ${GRID_SIZE}`}
+              fill="none"
+              stroke="rgba(56, 189, 248, 0.10)"
+              strokeWidth="0.75"
+            />
+          </pattern>
+          <pattern
+            ref={gridPatternRef}
+            id="swiss-dot-grid"
+            x="0"
+            y="0"
+            width={GRID_SIZE * 5}
+            height={GRID_SIZE * 5}
+            patternUnits="userSpaceOnUse"
+          >
+            <rect width={GRID_SIZE * 5} height={GRID_SIZE * 5} fill="url(#blueprint-minor-grid)" />
+            <path
+              d={`M ${GRID_SIZE * 5} 0 L 0 0 0 ${GRID_SIZE * 5}`}
+              fill="none"
+              stroke="rgba(56, 189, 248, 0.22)"
+              strokeWidth="1"
+            />
           </pattern>
         </defs>
 
-        <rect
-          x="0"
-          y="0"
-          width="100%"
-          height="100%"
-          fill="url(#swiss-dot-grid)"
-        />
+        <rect x="0" y="0" width="100%" height="100%" fill="url(#swiss-dot-grid)" />
 
         <g ref={worldRef} className="world-layer">
-          {/* Connections drawn first so they sit behind blocks. */}
           {connections.map((connection) => {
             const fromBlock = blocksById.get(connection.from.blockId);
             const toBlock = blocksById.get(connection.to.blockId);
@@ -418,22 +469,93 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
             const colour =
               fromPort.medium === 'coolant' ? pipeColour : connectionColour(fromPort.medium);
             const flowing = fromPort.medium === 'coolant' && controls.pumpFlowMultiplier > 0;
-            const midX = (fromPos.cx + toPos.cx) / 2;
+            const wireKey = `${connection.from.blockId}-${connection.from.portId}-${connection.to.blockId}-${connection.to.portId}`;
+            const isHovered = hoveredWireKey === wireKey;
+            const isCutHovered = cutHoverKey === wireKey;
+            const pathD = wirePath(fromPos, toPos);
+            const midX = (fromPos.x + toPos.x) / 2;
+            const midY = (fromPos.y + toPos.y) / 2;
 
             return (
-              <path
-                key={`${connection.from.blockId}-${connection.from.portId}-${connection.to.blockId}-${connection.to.portId}`}
-                className={`connection-path ${flowing ? 'connection-path--flow' : ''}`}
-                d={`M${fromPos.cx},${fromPos.cy} L${midX},${fromPos.cy} Q${midX},${toPos.cy} ${toPos.cx},${toPos.cy}`}
-                stroke={colour}
-                style={
-                  flowing
-                    ? { animationDuration: `${flowDurationS.toFixed(2)}s` }
-                    : undefined
-                }
-              />
+              <g
+                key={wireKey}
+                className={`wire-group ${isHovered ? 'wire-group--hover' : ''}`}
+                onPointerEnter={() => setHoveredWireKey(wireKey)}
+                onPointerLeave={() => {
+                  setHoveredWireKey((prev) => (prev === wireKey ? null : prev));
+                  setCutHoverKey((prev) => (prev === wireKey ? null : prev));
+                }}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  const rect = svgRef.current?.getBoundingClientRect();
+                  if (!rect) return;
+                  setContextMenu({
+                    x: event.clientX - rect.left,
+                    y: event.clientY - rect.top,
+                    kind: 'wire',
+                    from: connection.from,
+                    to: connection.to,
+                  });
+                }}
+              >
+                <path d={pathD} stroke="transparent" strokeWidth={14} fill="none" />
+                <path
+                  className={`connection-path ${flowing ? 'connection-path--flow' : ''} ${isCutHovered ? 'connection-path--cut' : ''}`}
+                  d={pathD}
+                  stroke={isCutHovered ? '#EF4444' : colour}
+                  style={
+                    flowing && !isCutHovered
+                      ? { animationDuration: `${flowDurationS.toFixed(2)}s` }
+                      : undefined
+                  }
+                />
+                {isHovered && (
+                  <g
+                    className="wire-cut-btn"
+                    transform={`translate(${midX}, ${midY})`}
+                    role="button"
+                    aria-label="Disconnect wire"
+                    onPointerEnter={() => setCutHoverKey(wireKey)}
+                    onPointerLeave={() => setCutHoverKey(null)}
+                    onPointerDown={(event) => {
+                      event.stopPropagation();
+                      appStore.disconnect(connection.from, connection.to);
+                      setHoveredWireKey(null);
+                      setCutHoverKey(null);
+                    }}
+                  >
+                    <circle r={9} fill="#1b2028" stroke="#EF4444" strokeWidth={1.5} />
+                    <path
+                      d="M-3 -3 L3 3 M3 -3 L-3 3"
+                      stroke="#EF4444"
+                      strokeWidth={1.8}
+                      strokeLinecap="round"
+                    />
+                  </g>
+                )}
+              </g>
             );
           })}
+
+          {pendingPort &&
+            wireCursor &&
+            (() => {
+              const fromBlock = blocksById.get(pendingPort.blockId);
+              const fromPos = fromBlock ? portPosition(fromBlock, pendingPort.portId) : null;
+              if (!fromPos) return null;
+              const fromPort = blockSpec(fromBlock!.kind).ports.find(
+                (p) => p.id === pendingPort.portId
+              );
+              const colour = fromPort ? connectionColour(fromPort.medium) : '#38BDF8';
+              return (
+                <path
+                  className="connection-preview"
+                  d={`M${fromPos.x},${fromPos.y} L${wireCursor.x},${wireCursor.y}`}
+                  stroke={colour}
+                />
+              );
+            })()}
 
           {placed.map((block) => {
             const spec = blockSpec(block.kind);
@@ -443,111 +565,125 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
             return (
               <g
                 key={block.id}
-                className={`block-node ${isSelected ? 'block-node--selected' : ''}`}
+                className={`block-node pid-node ${isSelected ? 'block-node--selected' : ''}`}
+                transform={`translate(${block.x}, ${block.y})`}
                 onPointerDown={(event) => handleBlockPointerDown(event, block)}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  const rect = svgRef.current?.getBoundingClientRect();
+                  if (!rect) return;
+                  appStore.selectBlock(block.id);
+                  setContextMenu({
+                    x: event.clientX - rect.left,
+                    y: event.clientY - rect.top,
+                    kind: 'block',
+                    blockId: block.id,
+                  });
+                }}
               >
+                {/* Transparent hit area so borderless SVGs (like Condenser) are always draggable */}
                 <rect
-                  className="block-node__rect"
-                  x={block.x}
-                  y={block.y}
+                  x={0}
+                  y={0}
                   width={BLOCK_WIDTH}
                   height={BLOCK_HEIGHT}
-                  rx={4}
+                  fill="transparent"
+                  pointerEvents="all"
                 />
-                {/* Clip the summary text to the block height so a summary that
-                    needs a third line is cut cleanly at the block edge rather
-                    than overflowing. The clip path shares the viewport
-                    transform with the text it clips. */}
-                <clipPath id={`clip-summary-${block.id}`}>
+
+                {/* Selection ring */}
+                {isSelected && (
                   <rect
-                    x={block.x}
-                    y={block.y + 34}
-                    width={BLOCK_WIDTH}
-                    height={30}
+                    x={2}
+                    y={2}
+                    width={BLOCK_WIDTH - 4}
+                    height={BLOCK_HEIGHT - 4}
+                    rx={8}
+                    fill="none"
+                    stroke="var(--accent-tactical)"
+                    strokeWidth={1.25}
+                    strokeDasharray="4 3"
                   />
-                </clipPath>
-                <text
-                  className="block-node__label"
-                  x={block.x + BLOCK_WIDTH / 2}
-                  y={block.y + 22}
-                  textAnchor="middle"
-                >
-                  {spec.label}
-                </text>
-                <text
-                  className="block-node__summary"
-                  x={block.x + BLOCK_WIDTH / 2}
-                  y={block.y + 40}
-                  textAnchor="middle"
-                  clipPath={`url(#clip-summary-${block.id})`}
-                >
-                  {wrapSummary(spec.summary).map((line, index) => (
-                    <tspan
-                      key={index}
-                      x={block.x + BLOCK_WIDTH / 2}
-                      dy={index === 0 ? 0 : SUMMARY_LINE_GAP}
-                    >
-                      {line}
-                    </tspan>
-                  ))}
-                </text>
-
-                {(block.kind === 'reactor-core' || block.kind === 'heat-sink') &&
-                  bubbles > 0 && (
-                    <g className="bubbles">
-                      {Array.from({ length: bubbles }, (_, index) => (
-                        <circle
-                          key={index}
-                          className="bubble"
-                          cx={block.x + 16 + ((index * 17) % (BLOCK_WIDTH - 32))}
-                          cy={block.y - 6}
-                          r={2.5}
-                          style={{ animationDelay: `${(index * 0.35).toFixed(2)}s` }}
-                        />
-                      ))}
-                    </g>
-                  )}
-
-                {block.kind === 'reactor-core' && (
-                  <g className="core-thermal">
-                    <rect
-                      className="core-thermal__strip"
-                      x={block.x + CORE_STRIP_X}
-                      y={block.y + CORE_STRIP_Y}
-                      width={BLOCK_WIDTH - CORE_STRIP_X - CORE_STRIP_VALUE_WIDTH}
-                      height={CORE_STRIP_HEIGHT}
-                      fill={coreFill}
-                      rx={2}
-                    />
-                    {ROD_OFFSETS.map((offset) => (
-                      <rect
-                        key={offset}
-                        className="core-rod"
-                        x={block.x + CORE_STRIP_X + offset}
-                        y={
-                          block.y +
-                          CORE_STRIP_Y +
-                          rodInsertion * (CORE_STRIP_HEIGHT - ROD_HEIGHT)
-                        }
-                        width={ROD_WIDTH}
-                        height={ROD_HEIGHT}
-                        rx={1}
-                      />
-                    ))}
-                    <text
-                      className="core-thermal__value"
-                      x={block.x + BLOCK_WIDTH - 12}
-                      y={block.y + CORE_STRIP_Y + CORE_STRIP_HEIGHT / 2 + 4}
-                      textAnchor="end"
-                    >
-                      {Math.round(telemetry.fuelTempC)} °C
-                    </text>
-                  </g>
                 )}
 
+                {/* Borderless P&ID SVG per real component */}
+                {block.kind === 'reactor-core' && (
+                  <ReactorVesselSvg temperature={telemetry.fuelTempC} rodInsertion={rodInsertion} />
+                )}
+                {block.kind === 'control-rods' && (
+                  <PressurizerSvg pressure={primaryPressureBar} heaterActive={primaryPressureBar < 154} />
+                )}
+                {block.kind === 'coolant-pump' && (
+                  <PrimaryPumpSvg
+                    isActive={!userControls.pumpFailed && controls.pumpFlowMultiplier > 0}
+                    flowRate={controls.pumpFlowMultiplier}
+                  />
+                )}
+                {block.kind === 'heat-sink' && (
+                  <SteamGeneratorSvg
+                    heatTransfer={Math.max(0, Math.min(1, thermalMw / 3200))}
+                    waterLevel={userControls.pumpFailed ? 0.35 : 0.65}
+                  />
+                )}
+                {block.kind === 'power-grid' && (
+                  <PowerGridSvg
+                    gridConnected={topology.gridConnected}
+                    loadMw={topology.gridConnected ? thermalMw * 0.33 : 0}
+                  />
+                )}
+                {block.kind === 'turbine-generator' && (
+                  <TurbineGeneratorSvg
+                    rpm={
+                      topology.gridConnected && thermalMw > 50
+                        ? Math.min(3600, 1800 + ((thermalMw * 0.33) / 1000) * 1800)
+                        : 0
+                    }
+                    outputMw={topology.gridConnected && thermalMw > 50 ? thermalMw * 0.33 : 0}
+                    isSpinning={topology.gridConnected && thermalMw > 50}
+                  />
+                )}
+                {block.kind === 'condenser' && (
+                  <CondenserSvg
+                    heatLoad={Math.max(0, Math.min(1, (telemetry.coolantTempC - 280) / 120))}
+                    coolingActive={!userControls.heatSinkDisconnected}
+                  />
+                )}
+                {block.kind === 'feedwater-pump' && (
+                  <FeedwaterPumpSvg
+                    isActive={!userControls.pumpFailed && controls.pumpFlowMultiplier > 0}
+                    flowRate={controls.pumpFlowMultiplier}
+                  />
+                )}
+
+                {/* Compact monospace label + live telemetry */}
+                <text x={60} y={132} className="pid-node__label">
+                  {spec.label.toUpperCase()}
+                </text>
+                <text x={60} y={146} className="pid-node__readout">
+                  {block.kind === 'reactor-core' && `${telemetry.fuelTempC.toFixed(1)} °C`}
+                  {block.kind === 'control-rods' && `${Math.round(rodInsertion * 100)}% ROD`}
+                  {block.kind === 'coolant-pump' &&
+                    (userControls.pumpFailed
+                      ? 'TRIPPED'
+                      : `${Math.round(controls.pumpFlowMultiplier * 100)}% FLOW`)}
+                  {block.kind === 'heat-sink' && `${thermalMw.toFixed(0)} MWth`}
+                  {block.kind === 'power-grid' &&
+                    (topology.gridConnected ? `${(thermalMw * 0.33).toFixed(0)} MWe` : 'OFFLINE')}
+                  {block.kind === 'turbine-generator' &&
+                    (topology.gridConnected && thermalMw > 50
+                      ? `${(thermalMw * 0.33).toFixed(0)} MWe`
+                      : 'IDLE')}
+                  {block.kind === 'condenser' &&
+                    (!userControls.heatSinkDisconnected
+                      ? `${telemetry.coolantTempC.toFixed(1)} °C`
+                      : 'ISOLATED')}
+                  {block.kind === 'feedwater-pump' &&
+                    (!userControls.pumpFailed && controls.pumpFlowMultiplier > 0 ? 'ACTIVE' : 'OFF')}
+                </text>
+
+                {/* Interactive ports for wiring */}
                 {offsets.map((offset) => {
-                  // offsets is derived from spec.ports, so every offset.portId
-                  // exists on the spec; the find always succeeds here.
                   const port = spec.ports.find((p) => p.id === offset.portId)!;
                   const isOutput = port.direction === 'out';
                   return (
@@ -558,26 +694,36 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
                         handlePortClick(event, block.id, port.id, port.direction)
                       }
                     >
-                      {/* Transparent hit area larger than the visible port
-                          circle so clicking a port is comfortable. */}
                       <circle
-                        cx={block.x + offset.cx}
-                        cy={block.y + offset.cy}
-                        r={PORT_RADIUS + 4}
+                        cx={offset.cx}
+                        cy={offset.cy}
+                        r={PORT_RADIUS + 5}
                         fill="transparent"
                         pointerEvents="all"
                       />
                       <circle
                         className="port__circle"
-                        cx={block.x + offset.cx}
-                        cy={block.y + offset.cy}
+                        cx={offset.cx}
+                        cy={offset.cy}
                         r={PORT_RADIUS}
                       />
                       <text
                         className="block-node__summary"
-                        x={block.x + offset.cx + (isOutput ? 8 : -8)}
-                        y={block.y + offset.cy + 4}
-                        textAnchor={isOutput ? 'start' : 'end'}
+                        x={
+                          offset.cx +
+                          (offset.side === 'right' ? 10 : offset.side === 'left' ? -10 : 0)
+                        }
+                        y={
+                          offset.cy +
+                          (offset.side === 'top' ? -10 : offset.side === 'bottom' ? 14 : 3)
+                        }
+                        textAnchor={
+                          offset.side === 'right'
+                            ? 'start'
+                            : offset.side === 'left'
+                            ? 'end'
+                            : 'middle'
+                        }
                         fill="var(--text-steel)"
                         fontSize="9"
                       >
@@ -586,44 +732,71 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
                     </g>
                   );
                 })}
-
-                {isSelected && (
-                  <g
-                    className="block-remove"
-                    transform={`translate(${block.x + BLOCK_WIDTH - 10}, ${block.y - 10})`}
-                    role="button"
-                    tabIndex={0}
-                    onPointerDown={(event) => {
-                      event.stopPropagation();
-                      handleBlockRemove(event, block.id);
-                    }}
-                    onKeyDown={(event: React.KeyboardEvent) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        handleBlockRemove(event as unknown as React.MouseEvent, block.id);
-                      }
-                    }}
-                    aria-label={`Remove ${spec.label}`}
-                  >
-                    <circle
-                      cx={0}
-                      cy={0}
-                      r={8}
-                      fill="var(--status-critical)"
-                    />
-                    <path
-                      d="M-3 -3 l 6 6 M3 -3 l -6 6"
-                      stroke="#ffffff"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                    />
-                  </g>
-                )}
               </g>
             );
           })}
         </g>
       </svg>
+
+      {contextMenu && (
+        <div
+          className="context-menu"
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+          role="menu"
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          {contextMenu.kind === 'wire' && contextMenu.from && contextMenu.to && (
+            <button
+              type="button"
+              className="context-menu__item context-menu__item--danger"
+              onClick={() => {
+                appStore.disconnect(contextMenu.from!, contextMenu.to!);
+                setContextMenu(null);
+              }}
+            >
+              Disconnect wire
+            </button>
+          )}
+          {contextMenu.kind === 'block' && contextMenu.blockId && (
+            <>
+              <button
+                type="button"
+                className="context-menu__item"
+                onClick={() => {
+                  appStore.selectBlock(contextMenu.blockId!);
+                  setContextMenu(null);
+                }}
+              >
+                Inspect block
+              </button>
+              <button
+                type="button"
+                className="context-menu__item context-menu__item--danger"
+                onClick={() => {
+                  appStore.removeBlock(contextMenu.blockId!);
+                  appStore.selectBlock(null);
+                  setContextMenu(null);
+                }}
+              >
+                Delete block
+              </button>
+            </>
+          )}
+          {contextMenu.kind === 'canvas' && (
+            <button
+              type="button"
+              className="context-menu__item"
+              onClick={() => {
+                viewportRef.current = { panX: 0, panY: 0, zoom: 1 };
+                applyViewport();
+                setContextMenu(null);
+              }}
+            >
+              Reset view (100%)
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

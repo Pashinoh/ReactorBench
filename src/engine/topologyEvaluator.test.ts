@@ -27,13 +27,16 @@ const loopConnections: Connection[] = [
 ];
 
 describe('block catalogue', () => {
-  it('offers the five core blocks', () => {
+  it('offers the eight reactor blocks', () => {
     expect(BLOCK_SPECS.map((spec) => spec.kind)).toEqual([
       'reactor-core',
       'control-rods',
       'coolant-pump',
       'heat-sink',
       'power-grid',
+      'turbine-generator',
+      'condenser',
+      'feedwater-pump',
     ]);
   });
 

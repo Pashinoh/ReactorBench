@@ -78,11 +78,12 @@ body,
 }
 
 .app > .inspector-zone {
-  grid-column: 2;
+  grid-column: 3;
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+  background: #1b2028;
 }
 
 /* Mode 02 hides the inspector so the map can use the full width. */
@@ -1010,4 +1011,417 @@ canvas.scope-canvas {
   font-size: 11px;
   color: var(--text-steel);
   line-height: 1.4;
+}
+
+/* Redesigned Workbench Layout ------------------------------------------ */
+
+.workbench-layer.view-layer--active {
+  display: grid;
+  grid-template-columns: 230px 1fr;
+  height: 100%;
+  overflow: hidden;
+}
+
+.left-sidebar {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border-right: var(--hairline) solid var(--border-hairline);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.left-sidebar .dock {
+  position: static;
+  width: 100%;
+  border: none;
+  border-bottom: var(--hairline) solid var(--border-hairline);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 12px;
+}
+
+.left-sidebar .dock__item {
+  padding: 7px 10px;
+}
+
+.block-inspector {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.block-inspector__empty {
+  font-size: 12px;
+  color: var(--text-steel);
+  line-height: 1.4;
+}
+
+.workbench-center {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.workbench-canvas-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #080b11;
+}
+
+.workbench-canvas-wrap .canvas-viewport {
+  position: absolute;
+  inset: 0;
+}
+
+.block-node__rect {
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+}
+
+.telemetry-bar {
+  flex-shrink: 0;
+  background: var(--bg-surface);
+  border-top: var(--hairline) solid var(--border-hairline);
+  padding: 8px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.telemetry-bar--collapsed {
+  padding: 6px 14px;
+}
+
+.telemetry-bar__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.telemetry-bar__title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text-steel);
+}
+
+.telemetry-bar__body {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.telemetry-bar__cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(128px, 1fr));
+  gap: 6px;
+}
+
+.telemetry-cell--compact {
+  padding: 6px 10px;
+}
+
+.telemetry-cell--compact .telemetry-cell__value {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.telemetry-cell--compact .telemetry-cell__unit {
+  font-size: 11px;
+  color: var(--text-steel);
+}
+
+.telemetry-bar__scope {
+  background: #080b11;
+  border: var(--hairline) solid var(--border-hairline);
+  border-radius: 6px;
+  min-height: 92px;
+  overflow: hidden;
+}
+
+.telemetry-bar__scope .scope-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.inspector__section--grow {
+  flex: 1 1 auto;
+}
+
+/* Blueprint Canvas, Gray Panels, Resizers & Compact Telemetry ----------- */
+
+.left-sidebar,
+.inspector,
+.telemetry-bar {
+  background: #1b2028;
+}
+
+.workbench-canvas-wrap {
+  background: #07111e;
+}
+
+.resizer-x {
+  width: 4px;
+  cursor: col-resize;
+  background: var(--border-hairline);
+  transition: background 120ms ease;
+  z-index: 5;
+}
+
+.resizer-x:hover,
+.resizer-x:active {
+  background: var(--accent-tactical);
+}
+
+.resizer-y {
+  height: 4px;
+  cursor: row-resize;
+  background: var(--border-hairline);
+  transition: background 120ms ease;
+  flex-shrink: 0;
+  z-index: 5;
+}
+
+.resizer-y:hover,
+.resizer-y:active {
+  background: var(--accent-tactical);
+}
+
+.telemetry-bar {
+  height: 100%;
+  border-top: none;
+  padding: 6px 12px 8px;
+  gap: 6px;
+}
+
+.telemetry-bar__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+}
+
+.telemetry-bar__cards {
+  grid-template-columns: repeat(4, minmax(105px, 1fr));
+  align-content: center;
+}
+
+.telemetry-bar__scope {
+  min-height: 56px;
+  height: 100%;
+  background: #07111e;
+}
+
+/* Interactive Wires, Port Highlights & Context Menu -------------------- */
+
+.connection-preview {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-dasharray: 6 4;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+.wire-group--hover .connection-path {
+  stroke-width: 3.5;
+  filter: drop-shadow(0 0 6px currentColor);
+}
+
+.connection-path--cut {
+  stroke-dasharray: 6 4 !important;
+  stroke-width: 3;
+}
+
+.wire-cut-btn {
+  cursor: pointer;
+}
+
+.wire-cut-btn:hover circle {
+  fill: #3b1818;
+}
+
+.context-menu {
+  position: absolute;
+  z-index: 30;
+  min-width: 160px;
+  background: #1b2028;
+  border: 1px solid var(--border-hairline);
+  border-radius: 6px;
+  padding: 4px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.context-menu__item {
+  background: transparent;
+  border: none;
+  color: var(--text-offwhite);
+  text-align: left;
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.context-menu__item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.context-menu__item--danger {
+  color: var(--status-critical);
+}
+
+.context-menu__item--danger:hover {
+  background: rgba(239, 68, 68, 0.14);
+}
+
+/* 8-Component Technical Blueprint P&ID Schematic ----------------------- */
+
+@keyframes spin-impeller {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse-heat {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+
+@keyframes flow-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.schematic-impeller-spin {
+  transform-origin: 60px 60px;
+  animation: spin-impeller 1.4s linear infinite;
+}
+
+.schematic-heat-wave {
+  animation: pulse-heat 1.8s ease-in-out infinite;
+}
+
+.schematic-pipe-flow {
+  stroke-dasharray: 6 6;
+  animation: flow-dash 1s linear infinite;
+}
+
+.pid-node {
+  cursor: pointer;
+  user-select: none;
+}
+
+.pid-node__label {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--text-offwhite);
+  text-anchor: middle;
+}
+
+.pid-node__readout {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  fill: var(--text-steel);
+  text-anchor: middle;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Block Inspector Polish & Modern Switch -------------------------------- */
+
+.block-inspector__card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-hairline);
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.block-inspector__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.block-inspector__badge {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(56, 189, 248, 0.12);
+  color: #38bdf8;
+}
+
+.switch-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-offwhite);
+}
+
+.switch-control__input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.switch-control__track {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  border-radius: 999px;
+  background: #2b323d;
+  border: 1px solid var(--border-hairline);
+  transition: background 150ms ease;
+  flex-shrink: 0;
+}
+
+.switch-control__track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text-steel);
+  transition: transform 150ms ease, background 150ms ease;
+}
+
+.switch-control__input:checked + .switch-control__track {
+  background: rgba(239, 68, 68, 0.28);
+  border-color: var(--status-critical);
+}
+
+.switch-control__input:checked + .switch-control__track::after {
+  transform: translateX(16px);
+  background: var(--status-critical);
 }

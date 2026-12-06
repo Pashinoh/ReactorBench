@@ -6,8 +6,10 @@ and a local MCP server that lets any AI agent drive the same solver.
 
 The repository currently contains the **physics core** (sprint days 1-2), the **advisory surrogate**
 (days 3-4), the **Mode 01 workbench plus the local MCP server** (days 5-6), the **Mode 02
-impact map plus the data-driven micro-animations** (days 7-8), and the **Safety Analyst
-(Zero-Key Demo, Gemini & Groq BYOK, Offline Fallback) plus 3 Guided Missions** (days 9-10).
+impact map plus the data-driven micro-animations** (days 7-8), the **Safety Analyst
+(Zero-Key Demo, Gemini & Groq BYOK, `/api/analyze` proxy, Offline Fallback) plus 3 Guided Missions**
+(days 9-10), and the **IPCC/OWID Decarbonization Ledger, Verify & Math tab, URL Share (`#cfg=`),
+and Tauri v2 desktop build** (days 11-12).
 
 ## Prerequisites
 
@@ -30,6 +32,8 @@ npm run mcp:build # build the local MCP server into mcp-server/.dist/
 npm run mcp       # run the built MCP server on stdio
 npm run mcp:setup # print or write the MCP client configuration
 npm run bundle:check # verify the production bundle stays under 250 KB gzipped
+npm run tauri:dev # launch the Tauri v2 desktop window in dev mode (requires Rust)
+npm run tauri:build # build the Windows .exe and installers into src-tauri/target/release/bundle/
 ```
 
 `npm run dataset` and `npm run train` are the offline training pipeline. They are not needed to run
@@ -51,6 +55,9 @@ configuration launches the compiled server with plain `node <absolute path>`.
 | `src/engine/plumeField.ts` | The ground-dose field of a release scenario over a metric survey grid: per-cell dose rate and IAEA zone, the highest-dose cell, and the dose at an arbitrary point. Pure TypeScript, no DOM. |
 | `src/engine/safetyAnalyst.ts` | Pure telemetry grounding payload builder, prompt/JSON schema parser, calibrated Zero-Key Demo cache, and offline deterministic brief generator. |
 | `src/engine/missions.ts` | Pure definitions and cumulative progress evaluators for the three Guided Missions. |
+| `src/engine/climateLedger.ts` | IPCC AR5/AR6 and Our World in Data lifecycle emissions, mortality, land-use table, and session CO2-avoided calculator. |
+| `src/engine/verificationSuite.ts` | Deterministic in-browser verification suite executing RK4 60 s fault stability, PWR vs RBMK pump-failure contrast, neural OOD guard, and grounding fallback checks. |
+| `src/utils/urlHashCodec.ts` | Validated Base64URL `#cfg=...` encoder/decoder for sharing workbench topologies and Mode 02 scenarios without a backend. |
 
 `src/data/reactorPresets.json` holds the `MODERN_PWR` and `LEGACY_RBMK` constant sets and is the
 single source of truth for the physics. `src/data/modelWeights.json` holds the trained surrogate

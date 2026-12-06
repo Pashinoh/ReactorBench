@@ -8,6 +8,7 @@ import TelemetryBar from './components/workbench/TelemetryBar';
 import SmartInspector from './components/inspector/SmartInspector';
 import ImpactMapView from './components/impact/ImpactMapView';
 import ByokModal from './components/layout/ByokModal';
+import { decodeShareHash } from './utils/urlHashCodec';
 
 /**
  * The render loop (60 FPS physics + oscilloscope) lives outside React and is
@@ -54,6 +55,10 @@ export default function App(): JSX.Element {
 
   useEffect(() => {
     if (loopStarted.current) return;
+    if (typeof window !== 'undefined' && window.location.hash) {
+      const shared = decodeShareHash(window.location.hash);
+      if (shared) appStore.applySharedConfig(shared);
+    }
     appStore.start();
     loopStarted.current = true;
     return () => {

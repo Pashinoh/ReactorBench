@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type JSX,
-  type MouseEvent,
-} from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type JSX, type MouseEvent } from 'react';
 import { appStore, type AppSnapshot } from '../../store/useAppStore';
 import {
   buildPlumeField,
@@ -18,6 +11,10 @@ import {
   type HazardZone,
   type StabilityClass,
 } from '../../engine/gaussianPlume';
+import {
+  ENERGY_COMPARISON_METRICS,
+  computeDecarbonization,
+} from '../../engine/climateLedger';
 import './impact.css';
 
 interface ImpactMapViewProps {
@@ -92,7 +89,7 @@ function plotY(northMetres: number): number {
   return GRID.extentM - northMetres;
 }
 
-export default function ImpactMapView({ snapshot }: ImpactMapViewProps): JSX.Element {
+function ImpactMapViewComponent({ snapshot }: ImpactMapViewProps): JSX.Element {
   const { scenario } = snapshot;
   const mapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -193,6 +190,7 @@ export default function ImpactMapView({ snapshot }: ImpactMapViewProps): JSX.Ele
   const perp = { east: unit.north, north: -unit.east };
   const traceDurationS = Math.min(8, Math.max(0.4, 2.5 / Math.max(scenario.windSpeedMs, 0.5)));
   const releaseExponent = Math.log10(scenario.releaseRateBq);
+  const decarb = computeDecarbonization(snapshot.deliveredEnergyJ);
 
   return (
     <section className="impact-view">
@@ -329,6 +327,52 @@ export default function ImpactMapView({ snapshot }: ImpactMapViewProps): JSX.Ele
       </div>
 
       <aside className="impact-view__panel">
+        <section className="impact-panel">
+          <div className="impact-readout" style={{ marginBottom: 6 }}>
+            <h2 className="impact-panel__title" style={{ margin: 0 }}>
+              CORE STATUS (MODE 01)
+            </h2>
+            <span className={`impact-zone impact-zone--${snapshot.status}`}>
+              {snapshot.status.toUpperCase()}
+            </span>
+          </div>
+          <div className="impact-readout__row">
+            <span>ARCHITECTURE</span>
+            <span>{snapshot.presetId}</span>
+          </div>
+          <div className="impact-readout__row">
+            <span>POWER / FUEL TEMP</span>
+            <span>
+              {(snapshot.telemetry.thermalPowerW / 1e6).toFixed(0)} MW ·{' '}
+              {snapshot.telemetry.fuelTempC.toFixed(0)} °C
+            </span>
+          </div>
+          <div className="impact-drill-actions">
+            <button
+              type="button"
+              className="button button--compact"
+              onClick={() =>
+                appStore.updateScenario({ releaseRateBq: 1e15, releaseHeightM: 30 })
+              }
+            >
+              Drill: Minor Leak (1e15 Bq)
+            </button>
+            <button
+              type="button"
+              className="button button--compact button--danger"
+              onClick={() =>
+                appStore.updateScenario({ releaseRateBq: 5e17, releaseHeightM: 30 })
+              }
+            >
+              Drill: Core Breach (5e17 Bq)
+            </button>
+          </div>
+          <p className="impact-panel__note" style={{ marginTop: 6, marginBottom: 0 }}>
+            Drill buttons load illustrative release presets; release rate is never guessed from
+            uncalibrated core inventory.
+          </p>
+        </section>
+
         <section className="impact-panel">
           <h2 className="impact-panel__title">RELEASE SCENARIO</h2>
 
@@ -508,6 +552,54 @@ export default function ImpactMapView({ snapshot }: ImpactMapViewProps): JSX.Ele
         </section>
 
         <section className="impact-panel">
+          <h2 className="impact-panel__title">DECARBONIZATION LEDGER (IPCC / OWID)</h2>
+          <div className="impact-readout">
+            <span className="impact-readout__value">
+              {decarb.deliveredMWh.toFixed(3)} MWh
+            </span>
+            <span
+              className={`impact-zone ${snapshot.topology.gridConnected ? 'impact-zone--nominal' : 'impact-zone--outside'}`}
+            >
+              {snapshot.topology.gridConnected ? 'GRID CONNECTED' : 'GRID OFFLINE'}
+            </span>
+          </div>
+          <div className="impact-readout__row">
+            <span>CO2 AVOIDED VS COAL</span>
+            <span>{decarb.co2AvoidedVsCoalTonnes.toFixed(3)} t</span>
+          </div>
+          <div className="impact-readout__row">
+            <span>CO2 AVOIDED VS GAS</span>
+            <span>{decarb.co2AvoidedVsGasTonnes.toFixed(3)} t</span>
+          </div>
+          <table className="impact-ledger-table" aria-label="Energy source lifecycle comparison">
+            <thead>
+              <tr>
+                <th>SOURCE</th>
+                <th>gCO2/kWh</th>
+                <th>DEATHS/TWh</th>
+                <th>m2/MWh</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ENERGY_COMPARISON_METRICS.map((row) => (
+                <tr
+                  key={row.id}
+                  className={row.id === 'nuclear' ? 'impact-ledger-table__nuclear' : ''}
+                >
+                  <td>{row.label}</td>
+                  <td>{row.co2GramsPerKwh}</td>
+                  <td>{row.deathsPerTwh}</td>
+                  <td>{row.landM2PerMwh}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="impact-panel__note" style={{ marginTop: 8 }}>
+            LIFECYCLE MEDIANS: IPCC AR5/AR6 (EMISSIONS) &amp; OUR WORLD IN DATA (MORTALITY / LAND).
+          </p>
+        </section>
+
+        <section className="impact-panel">
           <h2 className="impact-panel__title">MODEL</h2>
           <p className="impact-panel__note">
             EXTERNAL GAMMA CLOUD-SHINE ONLY. INHALATION AND DEPOSITION ARE NOT MODELLED.
@@ -520,3 +612,12 @@ export default function ImpactMapView({ snapshot }: ImpactMapViewProps): JSX.Ele
     </section>
   );
 }
+
+const ImpactMapView = memo(
+  ImpactMapViewComponent,
+  (prev, next) =>
+    next.snapshot.mode !== 'impact' &&
+    prev.snapshot.mode !== 'impact',
+);
+
+export default ImpactMapView;

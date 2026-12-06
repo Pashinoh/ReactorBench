@@ -180,6 +180,67 @@
   color: var(--text-steel);
 }
 
+.impact-zone--nominal {
+  color: var(--status-nominal);
+}
+
+.impact-zone--caution {
+  color: var(--status-caution);
+}
+
+.impact-zone--critical {
+  color: var(--status-critical);
+}
+
+.impact-drill-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.impact-drill-actions .button {
+  flex: 1;
+}
+
+.impact-ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  font-size: 10px;
+}
+
+.impact-ledger-table th {
+  text-align: right;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-steel);
+  padding: 4px 2px;
+  border-bottom: var(--hairline) solid var(--border-hairline);
+}
+
+.impact-ledger-table th:first-child,
+.impact-ledger-table td:first-child {
+  text-align: left;
+}
+
+.impact-ledger-table td {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-offwhite);
+  padding: 4px 2px;
+  border-bottom: var(--hairline) solid rgba(30, 38, 49, 0.5);
+}
+
+.impact-ledger-table td:first-child {
+  font-family: var(--font-ui);
+}
+
+.impact-ledger-table__nuclear td {
+  color: var(--status-nominal);
+  font-weight: 600;
+}
+
 .impact-legend__row {
   display: flex;
   align-items: center;

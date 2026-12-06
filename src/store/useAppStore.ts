@@ -35,6 +35,7 @@ import {
   saveAiConfig as persistAiConfig,
   type AiConfig,
 } from '../services/aiAdapter';
+import type { ShareableConfig } from '../utils/urlHashCodec';
 import {
   checkConnection,
   evaluateTopology,
@@ -49,8 +50,10 @@ import { TelemetryBuffer } from './physicsBuffer';
 import { advanceFrame } from './simulation';
 import { snapToGrid } from './viewport';
 
-/** React sees a new snapshot every fourth frame, about 15 times per second. */
-export const SNAPSHOT_INTERVAL_FRAMES = 4;
+/** React sees a new snapshot every sixth tick, about 10 times per second. */
+export const SNAPSHOT_INTERVAL_FRAMES = 6;
+/** Target simulation pacing interval (60 Hz) so high-refresh monitors stay at 1x speed. */
+const TARGET_FRAME_INTERVAL_MS = 1000 / 60;
 
 /** The two work modes of the application. */
 export type WorkMode = 'workbench' | 'impact';
@@ -84,6 +87,7 @@ export interface AppSnapshot {
   inspectedImpactPoint: boolean;
   aiConfig: AiConfig;
   aiModalOpen: boolean;
+  deliveredEnergyJ: number;
 }
 
 const DEFAULT_PLACED: PlacedBlock[] = [
@@ -133,6 +137,7 @@ class WorkbenchStore {
   private inspectedImpactPoint = false;
   private aiConfig: AiConfig = getAiConfig();
   private aiModalOpen = false;
+  private deliveredEnergyJ = 0;
 
   private readonly buffer = new TelemetryBuffer();
   private readonly listeners = new Set<() => void>();
@@ -141,6 +146,8 @@ class WorkbenchStore {
 
   private rafId: number | null = null;
   private frameCount = 0;
+  private lastFrameTimestamp = 0;
+  private tickAccumulatorMs = 0;
   private fpsWindowStart = 0;
   private fpsWindowFrames = 0;
 
@@ -175,6 +182,7 @@ class WorkbenchStore {
       inspectedImpactPoint: this.inspectedImpactPoint,
       aiConfig: { ...this.aiConfig },
       aiModalOpen: this.aiModalOpen,
+      deliveredEnergyJ: this.deliveredEnergyJ,
     };
   }
 
@@ -232,7 +240,10 @@ class WorkbenchStore {
 
   start = (): void => {
     if (this.rafId !== null) return;
+    this.lastFrameTimestamp = 0;
+    this.tickAccumulatorMs = 0;
     this.fpsWindowStart = performance.now();
+    this.fpsWindowFrames = 0;
     this.rafId = requestAnimationFrame(this.frame);
   };
 
@@ -245,6 +256,22 @@ class WorkbenchStore {
   private frame = (timestamp: number): void => {
     this.rafId = requestAnimationFrame(this.frame);
 
+    // Pace high-refresh displays (e.g. 144 Hz) to an average of 60 ticks/sec
+    // while each tick still advances a fixed 16 ms of deterministic RK4 time.
+    const deltaMs =
+      this.lastFrameTimestamp === 0
+        ? TARGET_FRAME_INTERVAL_MS
+        : Math.min(Math.max(0, timestamp - this.lastFrameTimestamp), 50);
+    this.lastFrameTimestamp = timestamp;
+    this.tickAccumulatorMs += deltaMs;
+    if (this.tickAccumulatorMs < TARGET_FRAME_INTERVAL_MS) {
+      return;
+    }
+    this.tickAccumulatorMs = Math.min(
+      this.tickAccumulatorMs - TARGET_FRAME_INTERVAL_MS,
+      TARGET_FRAME_INTERVAL_MS,
+    );
+
     this.fpsWindowFrames += 1;
     const windowMs = timestamp - this.fpsWindowStart;
     if (windowMs >= 1000) {
@@ -253,10 +280,13 @@ class WorkbenchStore {
       this.fpsWindowStart = timestamp;
     }
 
+    const controls = solverControls(this.topology, this.userControls);
     if (!this.paused) {
-      const controls = solverControls(this.topology, this.userControls);
+      const prevEnergyJ = this.state.energyJ;
       this.state = advanceFrame(this.state, this.preset, controls);
-      this.prediction = predictSurrogate(this.preset, this.state, controls);
+      if (this.topology.gridConnected) {
+        this.deliveredEnergyJ += Math.max(0, this.state.energyJ - prevEnergyJ);
+      }
       this.buffer.push([
         this.state.fuelTempC,
         this.state.thermalPowerW,
@@ -267,7 +297,12 @@ class WorkbenchStore {
 
     this.frameCount += 1;
     for (const listener of this.frameListeners) listener();
-    if (this.frameCount % SNAPSHOT_INTERVAL_FRAMES === 0) this.publish();
+    if (this.frameCount % SNAPSHOT_INTERVAL_FRAMES === 0) {
+      if (!this.paused || this.prediction === null) {
+        this.prediction = predictSurrogate(this.preset, this.state, controls);
+      }
+      this.publish();
+    }
   };
 
   private refreshTopology(): void {
@@ -280,6 +315,7 @@ class WorkbenchStore {
     this.presetId = presetId;
     this.preset = preset;
     this.state = createInitialState(preset);
+    this.deliveredEnergyJ = 0;
     this.prediction = null;
     this.buffer.clear();
     this.publish();
@@ -350,6 +386,7 @@ class WorkbenchStore {
       this.presetId = mission.initialPresetId;
       this.preset = preset;
       this.state = createInitialState(preset);
+      this.deliveredEnergyJ = 0;
       this.prediction = null;
       this.buffer.clear();
     }
@@ -377,6 +414,44 @@ class WorkbenchStore {
 
   clearAiConfig = (): void => {
     this.aiConfig = clearStoredAiConfig();
+    this.publish();
+  };
+
+  exportShareConfig = (): ShareableConfig => ({
+    presetId: this.presetId,
+    mode: this.mode,
+    userControls: { ...this.userControls },
+    placed: this.placed.map((block) => ({ ...block })),
+    connections: this.connections.map((connection) => ({
+      from: { ...connection.from },
+      to: { ...connection.to },
+    })),
+    scenario: { ...this.scenario },
+  });
+
+  applySharedConfig = (shared: ShareableConfig): void => {
+    const preset = REACTOR_PRESETS[shared.presetId];
+    if (!preset) return;
+    this.presetId = shared.presetId;
+    this.preset = preset;
+    this.mode = shared.mode;
+    this.userControls = { ...shared.userControls };
+    this.placed = shared.placed.map((block) => ({ ...block }));
+    this.connections = shared.connections.map((connection) => ({
+      from: { ...connection.from },
+      to: { ...connection.to },
+    }));
+    this.scenario = { ...shared.scenario };
+    this.peakPlume = buildPlumeField(this.scenario).peak;
+    this.state = createInitialState(preset);
+    this.deliveredEnergyJ = 0;
+    this.prediction = null;
+    this.buffer.clear();
+    this.selectedBlockId = null;
+    this.activeMissionId = null;
+    this.completedMissionStepIds = [];
+    this.inspectedImpactPoint = false;
+    this.refreshTopology();
     this.publish();
   };
 
@@ -472,6 +547,15 @@ class WorkbenchStore {
     this.userControls = { ...DEFAULT_USER_CONTROLS };
     this.selectedBlockId = null;
     this.refreshTopology();
+    this.publish();
+  };
+
+  resetSimulation = (): void => {
+    this.state = createInitialState(this.preset);
+    this.userControls = { ...DEFAULT_USER_CONTROLS };
+    this.deliveredEnergyJ = 0;
+    this.prediction = null;
+    this.buffer.clear();
     this.publish();
   };
 }

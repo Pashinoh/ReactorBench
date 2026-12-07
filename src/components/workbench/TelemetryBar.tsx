@@ -28,8 +28,10 @@ export default function TelemetryBar({ snapshot }: TelemetryBarProps): JSX.Eleme
   const scopeRef = useRef<HTMLCanvasElement>(null);
   const scopeSizeRef = useRef<{ width: number; height: number } | null>(null);
   const channelColoursRef = useRef<string[] | null>(null);
+  const scopeTickRef = useRef(0);
 
   const drawScope = useCallback((): void => {
+    if (appStore.getSnapshot().mode !== 'workbench') return;
     const canvas = scopeRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -99,8 +101,12 @@ export default function TelemetryBar({ snapshot }: TelemetryBarProps): JSX.Eleme
 
   useEffect(() => {
     if (collapsed) return;
+    drawScope();
     const unsubscribe = appStore.subscribeFrame(() => {
-      drawScope();
+      scopeTickRef.current += 1;
+      if (scopeTickRef.current % 2 === 0) {
+        drawScope();
+      }
     });
     return () => unsubscribe();
   }, [drawScope, collapsed]);

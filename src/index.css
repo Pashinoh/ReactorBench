@@ -1211,6 +1211,17 @@ canvas.scope-canvas {
   padding: 12px;
 }
 
+.left-sidebar .fault-card {
+  position: static;
+  width: 100%;
+  border: none;
+  border-top: var(--hairline) solid var(--border-hairline);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 12px;
+}
+
 .left-sidebar .dock__item {
   padding: 7px 10px;
 }

@@ -1,6 +1,7 @@
-import { type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX } from 'react';
 import { appStore, useAppSnapshot } from '../../store/useAppStore';
 import { GUIDED_MISSIONS, type MissionId } from '../../engine/missions';
+import { encodeShareHash } from '../../utils/urlHashCodec';
 
 interface TopBarProps {
   snapshot: ReturnType<typeof useAppSnapshot>;
@@ -12,7 +13,27 @@ const PRESETS: { id: string; label: string }[] = [
 ];
 
 export default function TopBar({ snapshot }: TopBarProps): JSX.Element {
-  const { presetId, mode, paused, userControls, activeMissionId, aiConfig } = snapshot;
+  const { presetId, mode, fps, paused, userControls, topology, activeMissionId, aiConfig } = snapshot;
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const handleShare = (): void => {
+    const hash = encodeShareHash(appStore.exportShareConfig());
+    const nextUrl = `${window.location.origin}${window.location.pathname}${window.location.search}${hash}`;
+    window.history.replaceState(null, '', hash);
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(nextUrl).catch(() => {});
+    }
+    setCopied(true);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
+  };
 
   const keyBadge =
     aiConfig.mode === 'groq-byok' && aiConfig.groqKey
@@ -100,7 +121,16 @@ export default function TopBar({ snapshot }: TopBarProps): JSX.Element {
           ))}
         </select>
 
+        <div
+          className={`loop-pill ${topology.closedCoolantLoop ? '' : 'loop-pill--open'}`}
+          data-loop={topology.closedCoolantLoop ? 'closed' : 'open'}
+        >
+          <span className="loop-pill__dot" aria-hidden="true"></span>
+          {topology.closedCoolantLoop ? 'LOOP CLOSED' : 'LOOP OPEN'}
+        </div>
+
         <button
+          type="button"
           className="button"
           onClick={() => appStore.togglePause()}
           aria-pressed={paused}
@@ -109,6 +139,7 @@ export default function TopBar({ snapshot }: TopBarProps): JSX.Element {
         </button>
 
         <button
+          type="button"
           className="button button--danger"
           onClick={() => appStore.toggleScram()}
           aria-pressed={userControls.scram}
@@ -124,10 +155,23 @@ export default function TopBar({ snapshot }: TopBarProps): JSX.Element {
         <button
           type="button"
           className="button"
+          onClick={handleShare}
+          title="Encode current configuration into URL hash"
+        >
+          {copied ? 'COPIED' : 'SHARE'}
+        </button>
+
+        <button
+          type="button"
+          className="button"
           onClick={() => appStore.setAiModalOpen(true)}
         >
           {keyBadge}
         </button>
+
+        <div className="fps-readout" aria-label={`${fps} frames per second`}>
+          {fps} FPS
+        </div>
       </div>
     </header>
   );

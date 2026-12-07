@@ -35,7 +35,7 @@ import presetsData from '../src/data/reactorPresets.json';
 // directories up from here.
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_JSON_PATH = join(__dirname, '..', '..', 'package.json');
-let PACKAGE_VERSION = '0.1.0';
+let PACKAGE_VERSION = '1.0.0';
 try {
   const pkgContent = readFileSync(PACKAGE_JSON_PATH, 'utf-8');
   const pkg = JSON.parse(pkgContent);

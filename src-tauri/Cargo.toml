@@ -1,6 +1,6 @@
 [package]
 name = "reactorbench"
-version = "0.1.0"
+version = "1.0.0"
 description = "Modular nuclear reactor physics and radiological safety workbench"
 authors = ["ReactorBench Contributors"]
 license = ""

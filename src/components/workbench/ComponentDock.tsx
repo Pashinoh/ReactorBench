@@ -1,4 +1,4 @@
-import { type JSX } from 'react';
+import { memo, type JSX } from 'react';
 import { BLOCK_SPECS, type BlockKind, type BlockSpec } from '../../engine/topologyEvaluator';
 
 function DockIcon({ kind }: { kind: BlockKind }): JSX.Element {
@@ -65,7 +65,7 @@ function DockIcon({ kind }: { kind: BlockKind }): JSX.Element {
   }
 }
 
-export default function ComponentDock(): JSX.Element {
+function ComponentDockComponent(): JSX.Element {
   const specs: readonly BlockSpec[] = BLOCK_SPECS;
 
   return (
@@ -92,3 +92,6 @@ export default function ComponentDock(): JSX.Element {
     </aside>
   );
 }
+
+const ComponentDock = memo(ComponentDockComponent);
+export default ComponentDock;

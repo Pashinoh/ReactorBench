@@ -57,6 +57,7 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
   const svgRef = useRef<SVGSVGElement>(null);
   const worldRef = useRef<SVGGElement>(null);
   const gridPatternRef = useRef<SVGPatternElement>(null);
+  const zoomLabelRef = useRef<HTMLSpanElement>(null);
   const blocksById = new Map(placed.map((block) => [block.id, block]));
 
   const controls = solverControls(topology, userControls);
@@ -119,7 +120,45 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
     if (gridPatternRef.current) {
       gridPatternRef.current.setAttribute('patternTransform', transform);
     }
+    if (zoomLabelRef.current) {
+      zoomLabelRef.current.textContent = `${Math.round(viewport.zoom * 100)}%`;
+    }
   }, []);
+
+  const handleResetView = useCallback((): void => {
+    viewportRef.current = { panX: 0, panY: 0, zoom: 1 };
+    applyViewport();
+  }, [applyViewport]);
+
+  const handleFitAll = useCallback((): void => {
+    const svg = svgRef.current;
+    if (!svg || placed.length === 0) {
+      handleResetView();
+      return;
+    }
+    const rect = svg.getBoundingClientRect();
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const block of placed) {
+      minX = Math.min(minX, block.x - 20);
+      minY = Math.min(minY, block.y - 20);
+      maxX = Math.max(maxX, block.x + BLOCK_WIDTH + 20);
+      maxY = Math.max(maxY, block.y + BLOCK_HEIGHT + 40);
+    }
+    const availW = Math.max(200, rect.width - 40);
+    const availH = Math.max(200, rect.height - 56);
+    const zoom = clampZoom(Math.min(1.15, Math.min(availW / (maxX - minX), availH / (maxY - minY))));
+    const worldCenterX = (minX + maxX) / 2;
+    const worldCenterY = (minY + maxY) / 2;
+    viewportRef.current = {
+      zoom,
+      panX: rect.width / 2 - worldCenterX * zoom,
+      panY: rect.height / 2 - worldCenterY * zoom,
+    };
+    applyViewport();
+  }, [applyViewport, handleResetView, placed]);
 
   useEffect(() => {
     applyViewport();
@@ -797,6 +836,18 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
           )}
         </div>
       )}
+
+      <div className="viewport-hud" aria-label="Viewport navigation">
+        <span ref={zoomLabelRef} className="viewport-hud__zoom">
+          100%
+        </span>
+        <button type="button" className="button button--compact" onClick={handleFitAll}>
+          FIT ALL
+        </button>
+        <button type="button" className="button button--compact" onClick={handleResetView}>
+          RESET
+        </button>
+      </div>
     </div>
   );
 }

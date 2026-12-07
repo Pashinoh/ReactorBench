@@ -3,6 +3,7 @@ import { appStore, useAppSnapshot } from './store/useAppStore';
 import TopBar from './components/layout/TopBar';
 import InfiniteCanvas from './components/workbench/InfiniteCanvas';
 import ComponentDock from './components/workbench/ComponentDock';
+import FaultCard from './components/workbench/FaultCard';
 import BlockInspector from './components/inspector/BlockInspector';
 import TelemetryBar from './components/workbench/TelemetryBar';
 import SmartInspector from './components/inspector/SmartInspector';
@@ -82,9 +83,10 @@ export default function App(): JSX.Element {
           className={`view-layer workbench-layer ${isImpact ? '' : 'view-layer--active'}`}
           style={{ gridTemplateColumns: `${leftWidth}px 4px 1fr` }}
         >
-          <aside className="left-sidebar" aria-label="Components and Block Inspector">
+          <aside className="left-sidebar" aria-label="Components, Faults, and Block Inspector">
             <ComponentDock />
             <BlockInspector snapshot={snapshot} />
+            <FaultCard snapshot={snapshot} />
           </aside>
           <div
             className="resizer-x"

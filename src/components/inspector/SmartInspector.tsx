@@ -2,6 +2,10 @@ import { type JSX, useState } from 'react';
 import { appStore, type AppSnapshot } from '../../store/useAppStore';
 import { findMission } from '../../engine/missions';
 import { type SafetyBrief } from '../../engine/safetyAnalyst';
+import {
+  runInBrowserVerification,
+  type VerificationReport,
+} from '../../engine/verificationSuite';
 import { analyzeTelemetry } from '../../services/aiAdapter';
 
 interface SmartInspectorProps {
@@ -12,6 +16,7 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
   const {
     status,
     prediction,
+    topology,
     activeMissionId,
     completedMissionStepIds,
     aiConfig,
@@ -20,6 +25,9 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
   const [question, setQuestion] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
   const [brief, setBrief] = useState<SafetyBrief | null>(null);
+  const [inspectorTab, setInspectorTab] = useState<'ai' | 'verify'>('ai');
+  const [verifyReport, setVerifyReport] = useState<VerificationReport | null>(null);
+  const [verifyDurationMs, setVerifyDurationMs] = useState<number | null>(null);
 
   const activeMission = activeMissionId ? findMission(activeMissionId) : null;
   const completedSet = new Set(completedMissionStepIds);
@@ -48,9 +56,119 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
         ? `GEMINI · ${aiConfig.geminiModel}`
         : 'ZERO-KEY DEMO';
 
+  const handleRunVerification = (): void => {
+    const start = performance.now();
+    const report = runInBrowserVerification();
+    setVerifyReport(report);
+    setVerifyDurationMs(Math.round(performance.now() - start));
+  };
+
   return (
     <aside className="inspector" aria-label="AI Safety Panel">
-      {activeMission && (
+      <div className="inspector-tabs" role="tablist" aria-label="AI and verification views">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={inspectorTab === 'ai'}
+          className={`inspector-tab ${inspectorTab === 'ai' ? 'inspector-tab--active' : ''}`}
+          onClick={() => setInspectorTab('ai')}
+        >
+          AI SAFETY
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={inspectorTab === 'verify'}
+          className={`inspector-tab ${inspectorTab === 'verify' ? 'inspector-tab--active' : ''}`}
+          onClick={() => setInspectorTab('verify')}
+        >
+          VERIFY &amp; MATH
+        </button>
+      </div>
+
+      {inspectorTab === 'verify' && (
+        <div className="inspector__section inspector__section--grow">
+          <div className="analyst-header">
+            <h2 className="inspector__title" style={{ margin: 0 }}>
+              In-Browser Verification
+            </h2>
+            {verifyReport && (
+              <span
+                className={`verify-badge ${verifyReport.allPassed ? 'verify-badge--pass' : 'verify-badge--fail'}`}
+              >
+                {verifyReport.allPassed ? 'ALL PASSED' : 'FAILED'}
+                {verifyDurationMs !== null ? ` · ${verifyDurationMs} ms` : ''}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            className="button button--primary"
+            style={{ width: '100%' }}
+            onClick={handleRunVerification}
+          >
+            Run In-Browser Verification
+          </button>
+
+          {verifyReport ? (
+            <ul className="verify-list">
+              {verifyReport.checks.map((check) => (
+                <li
+                  key={check.id}
+                  className={`verify-item ${check.passed ? 'verify-item--pass' : 'verify-item--fail'}`}
+                >
+                  <div className="verify-item__head">
+                    <span className="verify-item__status">{check.passed ? 'PASS' : 'FAIL'}</span>
+                    <span className="verify-item__title">{check.title}</span>
+                  </div>
+                  <div className="verify-item__detail">{check.detail}</div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="guard-panel__note" style={{ marginTop: 8 }}>
+              Runs the real RK4 solver (0.5 ms sub-steps), PWR vs RBMK pump-failure contrast, neural
+              OOD guard, and grounding schema check directly in the browser.
+            </div>
+          )}
+
+          <div className="verify-math-box">
+            <div className="analyst-brief__heading">Core Physics Equations</div>
+            <p>
+              <strong>Point Kinetics:</strong> dP/dt = ((ρ − β) / Λ)·P + λ·C
+            </p>
+            <p>
+              <strong>Reactivity:</strong> ρ = ρ_rod + ρ_scram + α_f·(T_f − T_f0) + α_v·f_void(T_c)
+            </p>
+            <p>
+              <strong>Thermal Balance:</strong> m_f·c_f·dT_f/dt = P − U_A·(T_f − T_c)
+            </p>
+            <p>
+              <strong>Cloud-Shine Dose:</strong> D = C(x,y,0)·E·(μ_en/ρ)/(2μ), Briggs A–F
+            </p>
+          </div>
+
+          <div className="verify-math-box">
+            <div className="analyst-brief__heading">Known Limitations &amp; Failure Cases</div>
+            <p>
+              <strong>1. Surrogate OOD:</strong> Rapid step-changes outside training bounds trigger{' '}
+              <code>LOW CONFIDENCE (OOD)</code>; RK4 solver status always takes precedence.
+            </p>
+            <p>
+              <strong>2. Dose Scope:</strong> External gamma cloud-shine only; inhalation and ground
+              deposition are excluded.
+            </p>
+            <p>
+              <strong>3. Teaching Constants:</strong> Steady-state calibrated parameters for
+              educational comparison, not licensed engineering predictions.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {inspectorTab === 'ai' && (
+        <>
+          {activeMission && (
         <div className="inspector__section">
           <div className="mission-header">
             <h2 className="inspector__title" style={{ margin: 0 }}>
@@ -139,6 +257,28 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
                   {prediction.outOfDistribution ? ' — ' + prediction.label : ''}
                 </span>
               </div>
+              <div className="guard-panel__row" style={{ alignItems: 'center', marginTop: 6 }}>
+                <span className="guard-panel__row__label">
+                  AI rod target ({Math.round(prediction.recommendedRodInsertion * 100)}%)
+                </span>
+                <button
+                  type="button"
+                  className="button button--compact button--primary"
+                  disabled={!topology.rodControlConnected}
+                  title={
+                    topology.rodControlConnected
+                      ? 'Apply neural surrogate rod recommendation'
+                      : 'Wire Control Rods to Reactor Core to enable'
+                  }
+                  onClick={() =>
+                    appStore.setRodInsertion(
+                      Number(prediction.recommendedRodInsertion.toFixed(2))
+                    )
+                  }
+                >
+                  Auto-Stabilize
+                </button>
+              </div>
             </>
           ) : (
             <div className="guard-panel__row">
@@ -218,6 +358,8 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
           </div>
         )}
       </div>
+        </>
+      )}
     </aside>
   );
 }

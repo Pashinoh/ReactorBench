@@ -32,3 +32,61 @@ jobs:
 
       - name: Check bundle budget
         run: npm run bundle:check
+
+  tauri-windows:
+    name: Windows desktop build and test (.exe)
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run test suite on Windows
+        run: npm run test:run
+
+      - name: Build Tauri desktop installers (.exe and .msi)
+        run: npm run tauri:build
+
+      - name: Check bundle budget
+        run: npm run bundle:check
+
+      - name: Verify generated Windows artifacts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(
+            Get-Item 'src-tauri/target/release/reactorbench.exe'
+            Get-Item 'src-tauri/target/release/bundle/nsis/*-setup.exe'
+            Get-Item 'src-tauri/target/release/bundle/msi/*.msi'
+          )
+          if ($files.Count -ne 3) {
+            throw "Expected 3 Windows build artifacts, found $($files.Count)"
+          }
+          foreach ($f in $files) {
+            if ($f.Length -le 0) { throw "Empty artifact: $($f.FullName)" }
+            Write-Output ("Verified: {0} ({1:N2} MiB)" -f $f.Name, ($f.Length / 1MB))
+          }
+
+      - name: Upload Windows desktop artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: reactorbench-windows-x64
+          path: |
+            src-tauri/target/release/reactorbench.exe
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: error
+          retention-days: 14

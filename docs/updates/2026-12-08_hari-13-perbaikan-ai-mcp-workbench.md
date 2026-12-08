@@ -88,13 +88,23 @@ Verifikasi di browser (dev server Vite): dropping tiga condenser berturut-turut 
 live (`gemini-3.6-flash`, `gemini-3-flash-preview`, `gemini-3.5-flash-lite`) dan tombol
 `LOAD AVAILABLE MODELS` aktif setelah kunci diisi.
 
+**Smoke test bundle produksi (pengganti sementara image Docker):** `dist/` hasil `npm run build`
+dilayani lewat server statis lokal dengan header CSP yang **sama persis** dengan `vercel.json`.
+Halaman terbuka tanpa error konsol (0 error, 0 warning), seluruh UI ter-render (dock 8 komponen,
+telemetri + osiloskop, HUD viewport, tombol `MCP` dan `API KEY`). Dua fetch BYOK dari dalam halaman
+menerima respons nyata dari provider — Gemini `400 INVALID_ARGUMENT ("API key not valid")` dan
+Groq `401 invalid_api_key` — yang berarti request **melewati CSP** dan sampai ke provider; tidak
+ada pesan "Refused to connect". Jadi `connect-src` di `vercel.json` terbukti cukup untuk kedua
+jalur BYOK, dan bundle produksi yang akan dilayani nginx terbukti jalan.
+
 ## 5. Yang Belum Dicek
 
 * Katalog model Gemini dan Groq diverifikasi terhadap hasil pencarian dokumen provider, bukan terhadap panggilan API berkunci. Memasukkan satu kunci yang benar lalu menekan **`LOAD AVAILABLE MODELS`** adalah cara paling cepat memastikan id yang dipakai provider untuk kunci itu.
 * Mode **Groq BYOK** belum diuji ujung ke ujung dengan kunci Groq asli pada sesi ini; jalur kodenya sama dengan Gemini BYOK dan test memakai *mock fetch*.
-* **Image Docker belum diuji**: Docker tidak terpasang di mesin ini. Isi `Dockerfile` mengikuti CI (`npm ci` → `npm run test:run` → `npm run build`) dan `nginx.conf` hanya melayani `dist/` statis, tetapi `docker compose up -d` belum pernah dijalankan di sini.
+* **Image Docker belum diuji**: Docker tidak terpasang di mesin ini. Isi `Dockerfile` mengikuti CI (`npm ci` → `npm run test:run` → `npm run build`) dan `nginx.conf` hanya melayani `dist/` statis, tetapi `docker compose up -d` belum pernah dijalankan di sini. Yang sudah terbukti: isi `dist/` yang sama dilayani server statis lokal dengan CSP yang sama persis, dan halamannya jalan tanpa error konsol. Yang belum terbukti: container nginx-nya sendiri (header gzip, cache immutable, dan aturan `try_files`).
 
 ## 6. Langkah Berikutnya
 
-1. Feature freeze (Hari 13): **CSP Vercel sudah ditambahkan** sebagai `vercel.json` di akar repo, dengan `connect-src` yang memuat `https://generativelanguage.googleapis.com` dan `https://api.groq.com` — keduanya wajib, karena jalur BYOK memanggil kedua host langsung dari browser dan CSP akan memblokir permintaan sebelum sampai ke server. `Dockerfile`, `nginx.conf`, `docker-compose.yml`, dan `.dockerignore` juga sudah ada di repo; image Docker **belum bisa diuji di mesin ini** karena Docker tidak terpasang.
-2. Rekaman video dan submit Devpost sebelum **11 Desember 2026 pukul 11:45 WIB**.
+1. Feature freeze (Hari 13): **CSP Vercel sudah ditambahkan** sebagai `vercel.json` di akar repo, dengan `connect-src` yang memuat `https://generativelanguage.googleapis.com` dan `https://api.groq.com` — keduanya wajib, karena jalur BYOK memanggil kedua host langsung dari browser dan CSP akan memblokir permintaan sebelum sampai ke server. CSP itu sudah diuji terhadap bundle produksi dan terbukti mengizinkan kedua host. `Dockerfile`, `nginx.conf`, `docker-compose.yml`, dan `.dockerignore` juga sudah ada di repo; image Docker **belum bisa diuji di mesin ini** karena Docker tidak terpasang.
+2. Deploy demo Vercel: butuh CLI/token Vercel yang tidak ada di mesin ini. Set env var server `GROQ_API_KEY` dan `GEMINI_API_KEY` (tanpa prefix `VITE_`) di dashboard Vercel, lalu `vercel --prod`. Setelah deploy, cek header CSP dan jalankan satu analisis Zero-Key Demo.
+3. Rekaman video dan submit Devpost sebelum **11 Desember 2026 pukul 11:45 WIB**.

@@ -23,6 +23,8 @@ Empat keluhan pemilik ditangani sekaligus. Semuanya menyentuh lapisan yang berbe
 6. **Label `60 FPS` dihapus.** Readout FPS di bilah atas, field `fps` di store snapshot, dan kelas `.fps-readout` di CSS dibuang. Loop simulasi tidak berubah: tetap *fixed-step* 32 sub-step RK4 per frame dengan pacing 60 Hz.
 7. **Tutorial MCP di dalam website.** Tombol **`MCP`** di bilah atas membuka modal berisi tiga langkah (build server, arahkan klien AI, mode URL loopback), daftar 11 klien yang didukung, resource dan tool yang diekspos, tombol salin per perintah, dan catatan bahwa kunci API di halaman ini tidak pernah dikirim ke MCP server.
 8. **Konsistensi dokumentasi.** README dan spesifikasi arsitektur sudah mencerminkan 8 komponen, instans duplikat, dan analisis AI yang *grounded*. Drift "lima blok" versus "8 blok" dan "60 FPS" versus "real-time" dibersihkan di README, `AGENTS.md`, `docs/frontend_60_fps_architecture_spec.md`, dan `docs/reactorbench_master_blueprint.md`. Requirement normative di `openspec/specs/` juga diselaraskan: `simulation-workbench` kini menyebut delapan komponen dan instans duplikat, dan requirement `Deterministic 60 FPS simulation loop` diganti menjadi `Deterministic fixed-step simulation loop` dengan skenario bahwa workbench tidak menampilkan angka FPS. Change `day-7-8-impact-map-micro-animations` lalu diarsipkan ke `openspec/changes/archive/2026-12-08-day-7-8-impact-map-micro-animations`.
+9. **Pass konsistensi kedua: spesifikasi frontend dan spesifikasi AI ditulis ulang agar cocok dengan kode yang benar-benar berjalan.** Yang dikoreksi: pohon direktori `src/` (§6.1) sekarang mencantumkan semua modul yang ada, termasuk `plumeField.ts`, `surrogateFeatures.ts`, `surrogateScenarios.ts`, `reactorStatus.ts`, `missions.ts`, `verificationSuite.ts`, dan `climateLedger.ts`; `ScopeCanvas.tsx` yang tidak pernah ada diganti dengan `TelemetryBar.tsx` yang memang menggambar osiloskop. Tata letak juga diselaraskan: dock komponen bukan lagi melayang di pojok kanvas melainkan kolom kiri yang bisa di-resize, osiloskop pindah ke bilah telemetri bawah kanvas, tab inspector bernama `AI SAFETY` dan `VERIFY & MATH`, pilihan `PRESET` hanya `MODERN PWR` dan `LEGACY RBMK` (ditambah pemilih `GUIDED MISSION`), HUD viewport tidak lagi menampilkan koordinat pan, dan pola `<defs>` kanvas tetap memakai `id` karena hanya ada satu instance. Di `docs/physics_engine_gemini_ai_spec.md`, path adapter dikoreksi ke `src/services/aiAdapter.ts`, ambang IAEA dipindah ke konstanta bernama `ZONE_THRESHOLDS_MS_V_PER_HOUR` (file `src/data/iaeaThresholds.json` tidak pernah ada), ukuran bobot surrogate dikoreksi ke $\approx 23\text{ KB}$, payload contoh disamakan dengan skema `SafetyGroundingPayload` yang sekarang, klaim latensi $< 1.5\text{ ms}$ yang tidak pernah diukur diganti dengan klaim yang benar (tanpa jaringan per frame), danJudul dokumen bagian Groq BYOK ditambahkan karena jalur itu memang ada.
+10. **Dua token CSS mati dihapus.** `--block-width: 140px` dan `--block-height: 100px` tidak pernah dipakai dan bertentangan dengan footprint blok yang sebenarnya 120 px (`BLOCK_SIZE_PX` di `src/store/viewport.ts`). Token mati yang nilainya salah bisa membuat pembacaan lama salah, jadi keduanya dibuang.
 
 ## 2. Yang Berubah
 
@@ -38,10 +40,12 @@ src/
 ├── components/layout/mcp-guide.css      # baru: gaya modal MCP
 ├── components/schematic/*.tsx     # hex hardcode -> token, glow & id elemen dihapus
 ├── components/workbench/InfiniteCanvas.tsx # + kartu flat + garis aksen per jenis
-└── index.css                      # + token --kind-*, .pid-node__card/.pid-node__accent
+└── index.css                      # + token --kind-*, .pid-node__card/.pid-node__accent; token blok mati dibuang
 api/analyze.ts                     # proxy mencoba kandidat model berurutan
 vercel.json                        # baru: header keamanan + CSP (kedua host AI di connect-src)
 Dockerfile, nginx.conf, docker-compose.yml, .dockerignore  # baru: self-host image statis
+docs/frontend_60_fps_architecture_spec.md  # pohon direktori + tata letak diselaraskan dengan kode
+docs/physics_engine_gemini_ai_spec.md      # path adapter, ambang IAEA, bobot surrogate, payload contoh
 ```
 
 Test baru atau diperbarui: `src/engine/topologyEvaluator.test.ts` (siklus dari instans kedua, siklus campuran instans, pasangan grid dan batang kendali), `src/store/useAppStore.test.ts` (dua instans satu jenis, nudge sel yang terisi, hapus independen), `src/services/aiAdapter.test.ts` (pemuatan model kedua provider, jalur error, 404 yang bisa ditindaklanjuti), `src/engine/safetyAnalyst.test.ts` (aturan solver-otoritatif, batasan *cloud-shine*, batas panjang), `api/analyze.test.ts` (fallback kandidat model untuk Groq dan Gemini).
@@ -75,7 +79,7 @@ Warna tidak pernah menjadi satu-satunya pembawa makna: label komponen tetap meny
 | `npx vitest run` | **23 file, 202 test hijau**, exit 0 |
 | `npx tsc --noEmit -p tsconfig.json` | exit 0 |
 | `npm run build` | exit 0 (type-check + build Vite) |
-| `node scripts/check-bundle-size.mjs` | total **111,07 KB gzipped**, anggaran `250 KB` |
+| `node scripts/check-bundle-size.mjs` | total **111,06 KB gzipped**, anggaran `250 KB` |
 | `openspec validate --specs` | 6 spec hijau, exit 0 |
 
 Verifikasi di browser (dev server Vite): dropping tiga condenser berturut-turut di sel yang sama

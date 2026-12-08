@@ -67,7 +67,7 @@ Koefisien dispersi **Briggs (Open Country)** berdasarkan kelas stabilitas **Pasq
 | **D** | Berawan / berangin sedang | $0.08 x (1 + 0.0001 x)^{-1/2}$ | $0.06 x (1 + 0.0015 x)^{-1/2}$ |
 | **F** | Malam cerah, inversi suhu | $0.04 x (1 + 0.0001 x)^{-1/2}$ | $0.016 x (1 + 0.0003 x)^{-1}$ |
 
-### 2.2. Zonasi Protokol IAEA (`src/data/iaeaThresholds.json`)
+### 2.2. Zonasi Protokol IAEA (`ZONE_THRESHOLDS_MS_V_PER_HOUR` di `src/engine/gaussianPlume.ts`)
 * **Zona Merah (Evakuasi Segera):** Laju dosis proyeksi $\ge 10\text{ mSv/jam}$ (intervensi evakuasi cepat sebelum puncak paparan).
 * **Zona Oranye (*Shelter-in-Place* & Tablet KI):** Laju dosis $1.0\text{--}10\text{ mSv/jam}$ (berlindung di dalam ruangan tertutup dan pemberian blokade tiroid Kalium Iodida).
 * **Zona Kuning (Pemantauan & Pembatasan Pangan):** Laju dosis $0.1\text{--}1.0\text{ mSv/jam}$ (pemantauan deposisi tanah dan pembatasan konsumsi susu/sayuran segar).
@@ -78,9 +78,9 @@ Koefisien dispersi **Briggs (Open Country)** berdasarkan kelas stabilitas **Pasq
 
 ### 3.1. Arsitektur Jaringan Saraf & Pelatihan (`ml-training/train_surrogate.py`)
 * **Topologi MLP:** `Input[8] -> Dense[32, ReLU] -> Dense[16, ReLU] -> Output[3]`.
-* **Ukuran Bobot:** $867$ parameter *float32* yang diekspor ke `src/data/modelWeights.json` ($\approx 18\text{ KB}$).
+* **Ukuran Bobot:** $867$ parameter *float32* yang diekspor ke `src/data/modelWeights.json` ($\approx 23\text{ KB}$).
 * **Proses Pelatihan:** Skrip Python `train_surrogate.py` membangkitkan $5.000$ skenario acak dari solver RK4 (variasi posisi batang kendali, laju pompa, dan jenis reaktor PWR vs RBMK), lalu melatih model menggunakan *Adam Optimizer* selama $60$ *epoch* dengan fungsi kerugian *Huber Loss*.
-* **Inferensi Browser:** Dieksekusi melalui perkalian matriks TypeScript murni tanpa pustaka ML eksternal dengan latensi $< 1.5\text{ ms}$ per *frame*.
+* **Inferensi Browser:** Dieksekusi melalui perkalian matriks TypeScript murni tanpa pustaka ML eksternal; tidak ada permintaan jaringan per *frame*, sehingga inferensi tidak menambah latensi yang bergantung pada koneksi.
 
 ### 3.2. Vektor Input, Output & Deteksi Out-of-Distribution (OOD)
 * **8 Fitur Input Ternormalisasi:**
@@ -96,46 +96,65 @@ Koefisien dispersi **Briggs (Open Country)** berdasarkan kelas stabilitas **Pasq
   1. `predictedFuelTemp10s`: Estimasi suhu bahan bakar $10\text{ detik}$ ke depan ($^\circ\text{C}$).
   2. `timeToThresholdSec`: Hitung mundur menuju batas kerusakan inti ($2200^\circ\text{C}$); bernilai `-1` jika stabil.
   3. `optimalRodPos`: Posisi batang kendali yang direkomendasikan untuk fitur **AI Target Stabilizer**.
-* **OOD Confidence Score:** Menghitung jarak Z-score input aktif terhadap rata-rata dan simpangan baku dataset latih. Jika laju perubahan input melebihi $3\sigma$, skor kepercayaan turun di bawah $60\%$ dan UI menampilkan label `LOW CONFIDENCE (OOD)`.
+* **OOD Confidence Score:** Menghitung Z-score absolut terbesar dari delapan fitur terhadap rata-rata dan simpangan baku dataset latih. Di dalam amplop operasi ($Z \le 3$) skor keyakinan menurun perlahan; di luar amplop ($Z > 3$) keyakinan jatuh di bawah $60\%$ dan UI menampilkan label `LOW CONFIDENCE (OOD)`.
 
 ---
 
-## 4. Layer 2 AI: Gemini BYOK AI Adapter (`src/engine/geminiAdapter.ts`)
+## 4. Layer 2 AI: BYOK AI Adapter (`src/services/aiAdapter.ts`)
 
-Modul ini menghubungkan ringkasan telemetri simulasi langsung ke **Google Gemini REST API** menggunakan `fetch` native browser ($\approx 2\text{ KB}$) tanpa SDK eksternal.
+Modul ini menghubungkan ringkasan telemetri simulasi langsung ke **Google Gemini REST API** dan **Groq OpenAI-compatible API** menggunakan `fetch` native browser tanpa SDK eksternal.
 
-### 4.1. Alur Eksekusi Mode Gemini
+### 4.1. Alur Eksekusi Mode AI
 
 | Mode Eksekusi | Endpoint & Mekanisme | Keterangan Keamanan |
 | :--- | :--- | :--- |
-| **`gemini-byok`** | `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` dengan header `x-goog-api-key: {userApiKey}` dan `generationConfig: { responseMimeType: "application/json" }`. | API Key milik pengguna disimpan hanya di `sessionStorage` / `localStorage` browser mereka dan dikirim langsung ke Google. |
-| **`zero-key-demo`** | Mengecek kamus *pre-cached* respons Gemini asli untuk 3 *Guided Missions*, atau memanggil `POST /api/analyze` (Vercel Edge Function) untuk skenario bebas. | Juri Devpost dapat langsung menguji analisis Gemini tanpa perlu mengisi API Key. |
-| **`offline-fallback`** | Menjalankan fungsi lokal `generateDeterministicBrief(telemetry)` di browser. | Otomatis aktif jika koneksi internet terputus, saat memakai `.exe` luring, atau jika API Key tidak valid (`400/401`). |
+| **`gemini-byok`** | `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` dengan header `x-goog-api-key: {userApiKey}` dan `generationConfig: { responseMimeType: "application/json" }`. | API Key milik pengguna disimpan hanya di `sessionStorage` browser mereka dan dikirim langsung ke Google. |
+| **`groq-byok`** | `POST https://api.groq.com/openai/v1/chat/completions` dengan header `Authorization: Bearer {userApiKey}` dan `response_format: { type: "json_object" }`. | Kunci Groq juga hanya di `sessionStorage` dan dikirim langsung ke `api.groq.com`. |
+| **`zero-key-demo`** | Mengecek kamus *pre-cached* respons Gemini asli untuk 3 *Guided Missions*, atau memanggil `POST /api/analyze` (Vercel Edge Function) untuk skenario bebas. | Juri Devpost dapat langsung menguji analisis AI tanpa perlu mengisi API Key. |
+| **`offline-fallback`** | Menjalankan fungsi lokal `generateDeterministicBrief(telemetry)` di browser. | Otomatis aktif jika koneksi internet terputus, saat memakai `.exe` luring, jika API Key ditolak (`400/401/403`), kena kuota (`429`), atau id model tidak ditemukan (`404`). Alasan yang tampil menyebut penyebab dan cara memperbaikinya. |
+
+**Kandidat model berurutan:** bila provider membalas `404` (id model mati), adapter mencoba id model live berikutnya milik provider tersebut. `401`, `403`, `429`, dan error jaringan berhenti langsung tanpa mencoba model lain. Daftar id live dapat dimuat dari provider melalui tombol **`LOAD AVAILABLE MODELS`** di modal `API KEY`, karena katalog model berubah cepat.
 
 ### 4.2. Contoh Telemetry Grounding Payload & Structured Output Gemini
 
-**Input Payload yang Dikirim ke Gemini (`gemini-2.5-flash`):**
+**Input Payload yang Dikirim ke Gemini (`gemini-3.6-flash`; katalog model dapat berubah, dan daftar live dari provider adalah sumber kebenaran):**
 
 ```json
 {
   "reactorArchitecture": "LEGACY_RBMK",
+  "reactorLabel": "Legacy RBMK",
+  "solverStatus": "critical",
   "eventTrigger": "PUMP_FAILURE_AT_85_ROD",
   "telemetry": {
+    "timeS": 42.5,
     "thermalPowerMW": 4620,
+    "electricPowerMW": 1524.6,
     "fuelTempC": 1840,
     "coolantTempC": 312,
     "voidFraction": 0.78,
     "voidCoefficientAlphaV": 0.03,
-    "totalReactivityDeltaK": 0.0072
+    "totalReactivityDeltaK": 0.0072,
+    "closedCoolantLoop": false,
+    "rodControlConnected": true,
+    "gridConnected": true
   },
   "neuralSurrogate": {
-    "timeToMeltdownSec": 4.2,
-    "confidenceScore": 0.94
+    "predictedFuelTemp10sC": 1955,
+    "timeToThresholdSec": 4.2,
+    "recommendedRodInsertion": 1,
+    "confidenceScore": 0.94,
+    "oodScore": 0.31,
+    "outOfDistribution": false
   },
   "weather": {
+    "releaseRateBq": 1e17,
+    "releaseHeightM": 30,
     "windSpeedMs": 3.5,
     "windDirectionDeg": 270,
-    "pasquillStabilityClass": "F"
+    "pasquillStabilityClass": "F",
+    "peakDoseRateMsVPerHour": 12.4,
+    "peakZone": "red",
+    "peakDownwindKm": 4.5
   }
 }
 ```
@@ -161,7 +180,7 @@ Modul ini menghubungkan ringkasan telemetri simulasi langsung ke **Google Gemini
 1. **Test 1 — RK4 Numerical Stability:** Menjalankan simulasi selama $300\text{ detik}$ pada kondisi ekstrem ($100\%$ *control rod* + $0\%$ pompa) dan memverifikasi tidak pernah muncul nilai `NaN` atau `Infinity`.
 2. **Test 2 — Inherent Safety Physics Proof:** Memverifikasi bahwa saat pompa dimatikan pada daya nominal $3000\text{ MW}_{\text{th}}$, reaktor **Modern PWR/SMR** turun di bawah $500\text{ MW}_{\text{th}}$ dalam $< 15\text{ detik}$, sedangkan **Legacy RBMK** melonjak melewati $4500\text{ MW}_{\text{th}}$.
 3. **Test 3 — Neural Surrogate Accuracy:** Membandingkan prediksi `predictedFuelTemp10s` terhadap solver RK4 eksak pada $100$ sampel uji acak dan memverifikasi *Mean Absolute Error* ($\text{MAE} < 35^\circ\text{C}$).
-4. **Test 4 — Gemini Adapter Resilience:** Memverifikasi bahwa jika Gemini API Key tidak valid (`400`) atau kuota habis (`429`), aplikasi langsung beralih ke *deterministic fallback* tanpa mengganggu simulasi fisika.
+4. **Test 4 — AI Adapter Resilience:** Memverifikasi bahwa jika API Key ditolak (`400`/`401`/`403`) atau kuota habis (`429`), aplikasi langsung beralih ke *deterministic fallback* tanpa mengganggu simulasi fisika, dan bahwa `404` (id model mati) mencoba model kandidat berikutnya sebelum menyerah.
 
 ### 5.2. Documented Failure Cases & Mitigations
 * **Failure Case 1 (Neural Surrogate OOD):** Jika pengguna menggerakkan *slider* batang kendali dan pompa secara acak berulang kali dalam milidetik (*step-function* ekstrem di luar trajektori latih), prediksi suhu $10\text{ detik}$ MLP dapat meleset hingga $\pm 45^\circ\text{C}$. *Mitigasi:* Detektor OOD otomatis menurunkan *Confidence Meter* dan mempertahankan solver RK4 sebagai penentu status bahaya utama.

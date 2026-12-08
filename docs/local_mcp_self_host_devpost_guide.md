@@ -198,7 +198,7 @@ Sebelum melakukan *submit* ke **AI OpenBuild** pada **11 Desember 2026 pukul 11:
 ### 5.1. Audit Keamanan Kredensial (Wajib)
 * [ ] Jalankan pencarian global di repositori (`grep -rn "AIza" .`) dan pastikan **nol** Gemini API key tertanam di kode sumber maupun riwayat *commit* Git.
 * [ ] Pastikan tidak ada variabel `.env` berawalan `VITE_` yang berisi kunci API rahasia.
-* [ ] Pastikan fitur **Gemini BYOK** di UI menyimpan kunci pengguna hanya di `sessionStorage` / `localStorage` dan menyediakan tombol hapus kunci.
+* [ ] Pastikan fitur **Gemini BYOK** di UI menyimpan kunci pengguna hanya di `sessionStorage` dan menyediakan tombol hapus kunci.
 
 ### 5.2. Kelengkapan Halaman Proyek Devpost
 * [ ] **Live Interactive URL:** Tautan aplikasi publik (Vercel) yang langsung terbuka tanpa halaman *login*.

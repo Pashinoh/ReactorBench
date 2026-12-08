@@ -36,40 +36,40 @@ Antarmuka dirancang sebagai **instrumen ruang kendali presisi bergaya Swiss Mini
 Ruang kerja utama (`01 WORKBENCH`) menggunakan kanvas vektor SVG tak terbatas (*infinite pan & zoom*) yang tersinkronisasi dengan pola *dot-grid* teknis:
 
 ### 2.1. Transformasi Koordinat & Grid Snapping ($20\text{ px}$)
-* **World Transform Matrix:** Seluruh simpul blok (*nodes*), pipa penghubung (*wires*), dan partikel uap dibungkus di dalam grup `<g id="world-layer">` dengan transformasi `translate(panX, panY) scale(zoom)`.
+* **World Transform Matrix:** Seluruh simpul blok (*nodes*), pipa penghubung (*wires*), dan partikel uap dibungkus di dalam grup `<g class="world-layer">` dengan transformasi `translate(panX, panY) scale(zoom)` yang dimutasi lewat `ref`.
 * **Sinkronisasi Pola Grid:** Atribut `patternTransform` pada pola latar `#swiss-dot-grid` ($20\text{ px}$) dan `#swiss-major-grid` ($100\text{ px}$) diperbarui secara langsung mengikuti `(panX, panY, zoom)` agar titik koordinat selalu presisi di setiap tingkat pembesaran.
 * **Grid Snapping ($20\text{ px}$):** Saat blok ditarik dari *Component Dock* atau digeser di kanvas, koordinat dunia dibulatkan otomatis dengan rumus $\text{snap}(v) = \text{round}(v / 20) \times 20$ sehingga tata letak pipa selalu lurus dan rapi.
 
 ### 2.2. Kontrol Navigasi & Viewport HUD
 * **Zoom Berpusat Kursor (*Cursor-Centered Wheel Zoom*):** Memutar roda tetikus memperbesar atau memperkecil kanvas pada rentang $0.35\times$ hingga $2.2\times$ dengan menjaga titik dunia di bawah kursor tetap diam:
   $$\text{panX}' = m_x - \frac{m_x - \text{panX}}{z} \cdot z', \quad \text{panY}' = m_y - \frac{m_y - \text{panY}}{z} \cdot z'$$
-* **Panning Bebas:** Menggeser area latar belakang kosong, menahan tombol tengah tetikus (*middle-click*), atau menahan `Space + Drag` menggeser kanvas ke segala arah.
-* **Viewport HUD (Pojok Kanan Bawah):** Panel ringkas menampilkan tingkat pembesaran aktif (`100%`), koordinat pan (`X:80 Y:40`), tombol **`RESET`** (kembali ke skala $100\%$), dan tombol **`FIT ALL`** (menghitung *bounding box* seluruh blok aktif dan memusatkannya otomatis di layar).
+* **Panning Bebas:** Menyeret area latar belakang kosong dengan tombol kiri menggeser kanvas ke segala arah; klik kanan pada kanvas membuka menu konteks.
+* **Viewport HUD (Pojok Kanan Bawah):** Panel ringkas menampilkan tingkat pembesaran aktif (`100%`), tombol **`FIT ALL`** (menghitung *bounding box* seluruh blok aktif dan memusatkannya otomatis di layar), dan tombol **`RESET`** (kembali ke skala $100\%$).
 
 ---
 
 ## 3. Tata Letak Layar Sederhana (3 Zona Bersih)
 
-Aplikasi dibangun dari **5 komponen UI utama** tanpa laci samping berlapis-lapis:
+Aplikasi dibangun dari **3 zona UI utama** tanpa laci samping berlapis-lapis:
 
 1. **Top Command Bar (`height: 44px` — `TopBar.tsx`):**
    * **Kiri:** Identitas **REACTORBENCH** dan pemilih **2 Mode Kerja** (**`01 WORKBENCH`** | **`02 IMPACT & MAP`**).
-   * **Tengah:** Pemilih cepat **PRESET** (`MODERN PWR`, `LEGACY RBMK`, `OPEN-LOOP FAULT`, `BLANK CANVAS`) serta indikator status siklus real-time (`LOOP CLOSED` atau `LOOP OPEN`).
-   * **Kanan:** Tombol **`PAUSE/RUN`**, **`SCRAM`** (merah tegas), **`SHARE`** (menyalin tautan `#cfg=...`), **`API KEY`** (pengaturan BYOK yang tenang), dan **`[|]`** (buka/tutup *Smart Inspector*).
+   * **Tengah:** Pemilih cepat **`PRESET`** (`MODERN PWR`, `LEGACY RBMK`), pemilih **`GUIDED MISSION`**, serta indikator status siklus real-time (`LOOP CLOSED` atau `LOOP OPEN`).
+   * **Kanan:** Tombol **`PAUSE/RUN`**, **`SCRAM`** (merah tegas), **`SHARE`** (menyalin tautan `#cfg=...`), **`API KEY`** (pengaturan BYOK yang tenang), **`MCP`** (panduan menyambungkan MCP server lokal), dan **`[|]`** (buka/tutup *Smart Inspector*).
 2. **Center Interactive Workspace (`flex-1`):**
-   * **Pada Mode `01 WORKBENCH` (`InfiniteCanvas.tsx` + `ComponentDock.tsx`):**
-     * Kanvas *infinite* layar penuh dengan **Floating Component Dock** (`width: 180px`) melayang di pojok kiri atas berisi **8 Komponen Inti** (`01 REACTOR CORE`, `02 CONTROL RODS`, `03 COOLANT PUMP`, `04 HEAT SINK`, `05 POWER GRID`, `06 TURBINE GENERATOR`, `07 CONDENSER`, `08 FEEDWATER PUMP`). Setiap jenis komponen bisa diletakkan berkali-kali; topologi dievaluasi atas instans, bukan atas jenis.
+   * **Kolom kiri (resizable, default 230 px — `ComponentDock.tsx` + `BlockInspector.tsx` + `FaultCard.tsx`):** palet **8 Komponen Inti** (`01 REACTOR CORE`, `02 CONTROL RODS`, `03 COOLANT PUMP`, `04 HEAT SINK`, `05 POWER GRID`, `06 TURBINE GENERATOR`, `07 CONDENSER`, `08 FEEDWATER PUMP`), ringkasan blok terpilih, dan kartu fault.
+   * **Pada Mode `01 WORKBENCH` (`InfiniteCanvas.tsx`):**
+     * Kanvas *infinite* dengan **grid snapping $20\text{ px}$**; setiap jenis komponen boleh diletakkan berkali-kali, dan topologi dievaluasi atas instans, bukan atas jenis.
      * Penyambungan *port-to-port* menggunakan jalur ortogonal bersih: klik port keluaran (oranye) lalu klik port masukan (biru) untuk menyambungkan pipa/sinyal, atau klik jalur pipa untuk memutusnya.
-     * Bilah mikro telemetri di pojok kiri bawah menampilkan `ARCH`, status `SCRAM`, dan persentase `VOID`.
+     * Bilah telemetri di bawah kanvas (`TelemetryBar.tsx`) menampilkan `ARCH`, status `SCRAM`, persentase `VOID`, 4 sel telemetri tabular, dan osiloskop 4 kanal.
    * **Pada Mode `02 IMPACT & MAP` (`ImpactMapView.tsx`):**
      * Tata letak terbagi dua secara bersih—**Kiri ($60\%$)** berisi kanvas dispersi radiasi *Gaussian Plume* (dengan kompas angin SVG, *slider* arah & kecepatan angin, pemilih stabilitas atmosfer Pasquill-Gifford `A–F`, legenda zonasi IAEA, serta *popup* **Point Dose Inspector** saat titik peta diklik), sedangkan **Kanan ($40\%$)** berisi **IPCC / OWID Decarbonization Ledger** (perhitungan $\text{MWh}$ sesi, penghematan $\text{CO}_2$, matriks kematian/lahan per $\text{TWh}$, dan ringkasan protokol darurat **IAEA GSR Part 7**).
 3. **Collapsible Smart Inspector (`width: 320px` — `SmartInspector.tsx`):**
-   * Panel inspektor terpadu di sisi kanan dengan 2 sub-tab (`TELEMETRY & CONTROL` | `VERIFY & MATH`):
+   * Panel inspektor terpadu di sisi kanan dengan 2 sub-tab (`AI SAFETY` | `VERIFY & MATH`):
      * **Kotak Kontrol Kontekstual:** Muncul otomatis saat salah satu blok di kanvas diklik (menampilkan sakelar *Modern PWR vs Legacy RBMK*, *slider* posisi *Control Rods* + tombol *Auto-Stabilize*, atau *slider* kecepatan *Coolant Pump* + tombol *Inject Pump Failure*).
-     * **4 Sel Telemetri Tabular:** `THERMAL POWER` ($\text{MW}$), `NET ELECTRIC` ($\text{MWe}$), `FUEL TEMP` ($T_f$), dan `REACTIVITY` ($\rho$).
-     * **Oscilloscope (`ScopeCanvas.tsx`):** Grafik garis bergulir 4 kanal ($T_f$, $\text{MW}_{\text{th}}$, $T_c$, $\rho$) di atas kanvas gelap.
-     * **Neural Threshold Margin:** Indikator hitung mundur ambang kerusakan inti (`MARGIN > 60.0s` atau `THRESHOLD IN X.Xs`) beserta skor kepercayaan `OOD CONF`.
+     * **Predictive Safety Guard:** verdict solver (otoritatif) berdampingan dengan prediksi surrogate, *time to threshold*, skor keyakinan, dan skor OOD.
      * **Grounded Safety Analyst:** Kotak diagnostik ringkas dengan satu tombol **`Analyze`** dan kolom tanya-jawab singkat berbasis data telemetri aktif.
+     * **Verify & Math:** bukti-error surrogate terhadap solver, checklist grounding, dan badge **`ALL PASSED`** yang dijalankan langsung di browser.
 
 ---
 
@@ -87,7 +87,7 @@ Untuk menjaga *frame rate* stabil saat puluhan sub-langkah fisika berjalan bersa
        │       • Menulis sampel baru ke Float32Array Ring Buffer (180 titik)
        │
        ├──► 2. Direct Canvas & SVG DOM Mutation (Tanpa React Re-render)
-       │       • Menggambar ulang <canvas> Oscilloscope di Smart Inspector
+       │       • Menggambar ulang <canvas> Oscilloscope di bilah telemetri bawah kanvas
        │       • Memutasi atribut SVG langsung via ref (warna suhu teras,
        │         stroke-dashoffset aliran pipa, dan partikel gelembung uap)
        │
@@ -113,20 +113,29 @@ Untuk menjaga *frame rate* stabil saat puluhan sub-langkah fisika berjalan bersa
 ### 6.1. Struktur Direktori Modular (`src/`)
 ```text
 src/
-├── engine/
+├── engine/                      # Murni: tanpa React, DOM, Node, jam dinding, atau random
 │   ├── topologyEvaluator.ts     # Validasi sirkuit tertutup & koneksi 8 komponen
 │   ├── rk4Solver.ts             # Solver Point Kinetics & keseimbangan termal
+│   ├── reactorStatus.ts         # Verdict keamanan (nominal/caution/critical) dari solver
 │   ├── gaussianPlume.ts         # Perhitungan dispersi Briggs & dosis IAEA
+│   ├── plumeField.ts            # Field dosis Mode 02 di grid survei 24 km
 │   ├── neuralPredictor.ts       # Inferensi MLP (< 80 KB weights) & skor OOD
-│   └── safetyAnalyst.ts         # Prompt grounding + brief deterministik offline
+│   ├── surrogateFeatures.ts     # Fitur masukan & operating envelope surrogate
+│   ├── surrogateScenarios.ts    # Skenario bersama generator dataset & validasi MCP
+│   ├── safetyAnalyst.ts         # Prompt grounding + brief deterministik offline
+│   ├── missions.ts              # 3 Guided Missions (cache demo Zero-Key)
+│   ├── verificationSuite.ts     # Bukti-error surrogate terhadap solver
+│   └── climateLedger.ts         # Ledger dekarbonisasi IPCC/OWID
 ├── data/                        # Dikelola juga oleh Agent-Agnostic Local MCP
 │   ├── reactorPresets.json      # Konstanta PWR/SMR, Legacy RBMK, & preset graf
 │   └── modelWeights.json        # Bobot jaringan saraf terlatih
 ├── services/
 │   └── aiAdapter.ts             # Fetch adapter (Zero-Key Demo / Gemini / Groq BYOK)
 ├── store/
-│   ├── physicsBuffer.ts         # Mutable Float32Array ring buffers
-│   └── useAppStore.ts           # Store tulis-tangan: viewport, graph, & state solver
+│   ├── useAppStore.ts           # Store tulis-tangan: viewport, graph, & state solver
+│   ├── simulation.ts            # Advance fixed-step per frame
+│   ├── viewport.ts              # Matematika pan/zoom + ukuran footprint blok
+│   └── physicsBuffer.ts         # Mutable Float32Array ring buffers
 ├── components/
 │   ├── layout/
 │   │   ├── TopBar.tsx           # Mode switcher, Preset, Loop Pill, SCRAM, Share, API Key, MCP
@@ -134,12 +143,16 @@ src/
 │   │   └── McpGuideModal.tsx    # Tutorial menyambungkan MCP lokal
 │   ├── workbench/
 │   │   ├── InfiniteCanvas.tsx   # SVG pan/zoom viewport, 20px snap, & port wiring
-│   │   └── ComponentDock.tsx    # Floating 8-component palette
+│   │   ├── ComponentDock.tsx    # Floating 8-component palette
+│   │   ├── TelemetryBar.tsx     # Bar telemetri & osiloskop 4-kanal
+│   │   ├── FaultCard.tsx        # Kartu fault & tombol SCRAM
+│   │   └── thermalScale.ts      # Ramp termal, ambang pipa, ambang void
 │   ├── inspector/
 │   │   ├── SmartInspector.tsx   # Kontrol kontekstual, Analyst, & tab Verify/Math
-│   │   └── ScopeCanvas.tsx      # Grafik osiloskop 4-kanal
-│   └── impact/
-│       └── ImpactMapView.tsx    # Peta Gaussian Plume, Dose Inspector, & IPCC Ledger
+│   │   └── BlockInspector.tsx   # Ringkasan blok terpilih
+│   ├── impact/
+│   │   └── ImpactMapView.tsx    # Peta Gaussian Plume, Dose Inspector, & IPCC Ledger
+│   └── schematic/               # SVG per jenis komponen (tanpa id elemen yang bisa duplikat)
 └── utils/
     └── urlHashCodec.ts          # Encode/decode graf & parameter ke /#cfg=...
 ```
@@ -207,7 +220,7 @@ Bagian ini menggantikan baris "Mikro-animasi berbasis data (§5)" dan "Mode `02 
 
 ## 9. Catatan Deviasi Implementasi (Milestone Hari 13, 8 Des 2026)
 
-Bagian ini mencatat perubahan yang terjadi setelah PR #6 dan #7 (redesign workbench, 8 komponen) dan setelah perbaikan adapter AI. Deviasi terjadi pada titik berikut dan **hanya** pada titik berikut.
+Bagian ini mencatat perubahan yang terjadi setelah PR #6 dan #7 (redesign workbench, 8 komponen) dan setelah perbaikan adapter AI. Deviasi terjadi pada titik berikut dan **hanya** pada titik berikut. Bagian ini juga menggantikan baris "`SHARE` (`#/cfg=...`), `API KEY` (BYOK), `Grounded Safety Analyst` (§3)" pada tabel §7 dan baris "Kolom kanan Mode 02 = *IPCC / OWID Decarbonization Ledger*" pada tabel §8.
 
 | Poin dalam dokumen ini | Implementasi Hari 13 | Alasan |
 | :--- | :--- | :--- |
@@ -215,12 +228,16 @@ Bagian ini mencatat perubahan yang terjadi setelah PR #6 dan #7 (redesign workbe
 | Blok sebagai entitas unik per jenis (§3) | **Instans dengan id unik**; `placeBlock` selalu membuat instans baru, id dijamin unik (counter monoton + pemeriksaan bentrok), dan drop di sel yang terisi digeser satu lebar blok (120 px) ke samping | Sebelum ini, `placeBlock` memindahkan blok yang jenisnya sama, sehingga pengguna tidak pernah bisa punya dua pompa atau dua heat sink. |
 | Deteksi loop tertutup atas jenis blok (§4) | **Deteksi atas instans**: siklus dianggap tertutup hanya bila core, sink, dan pump yang **instansnya sama** saling tersambung; `coolantCycle` berisi id instans yang benar-benar membentuk siklus | Memakai `find` per jenis hanya melihat instans pertama, sehingga instans kedua selalu diabaikan dan siklus campuran instans bisa salah dilaporkan tertutup. |
 | Blok datar tanpa warna per jenis (§1, §5) | **Kartu instrumental datar** (batas *hairline*, isi `--bg-elevated`, radius 4 px, tanpa bayangan atau gradien) dengan **garis aksen 2 px** di tepi atas, satu warna per jenis lewat token `--kind-*`; label tetap menyebut jenis komponen | Semua komponen sebelumnya tampak sama dan tidak terbaca sebagai bagian dari sistem. Warna tidak pernah menjadi satu-satunya pembawa makna karena label tetap ada. |
-| Glow `feGaussianBlur` pada `ReactorVesselSvg` (§5) | **Dihapus**, bersama seluruh `id` elemen SVG | Glow bukan bahasa visual Swiss. `id` elemen SVG jadi tidak valid begitu blok duplikat boleh ada di kanvas, karena id DOM ganda merusak referensi. |
+| Glow `feGaussianBlur` pada `ReactorVesselSvg` (§5) | **Dihapus**, bersama seluruh `id` elemen SVG pada komponen skema | Glow bukan bahasa visual Swiss. `id` elemen SVG jadi tidak valid begitu blok duplikat boleh ada di kanvas, karena id DOM ganda merusak referensi. Pola `<defs>` di `InfiniteCanvas.tsx` tetap memakai `id` karena hanya ada satu instance kanvas. |
 | Readout `60 FPS` di bilah atas (§3, §4) | **Dihapus** dari bilah atas, dari snapshot store (`fps`), dan dari CSS (`.fps-readout`) | Angka FPS adalah klaim tentang layar, bukan data fisika. Loop simulasi tidak berubah: tetap *fixed-step* 32 sub-step RK4 per frame dengan pacing 60 Hz. |
 | Adapter Gemini memakai `gemini-2.5-flash` / `gemini-2.5-pro` (§6.2) | **`gemini-3.6-flash`** (default), `gemini-3-flash-preview`, `gemini-3.5-flash-lite`, plus **pemuatan daftar model live** dari provider dan **kandidat berurutan** di proxy maupun BYOK langsung | Id `2.5` sudah tidak ada di katalog Gemini (Desember 2026), sehingga BYOK yang benar selalu berakhir pada HTTP 404 dan *offline brief*. Katalog model berubah cepat, jadi daftar live provider yang dipakai sebagai sumber kebenaran, bukan daftar statis. |
 | Fallback luring diam-diam (§6.2) | **Alasan yang bisa ditindaklanjuti**: 404 menyebut model yang gagal dan cara memperbaikinya; 401/403 = kunci ditolak; 429 = kuota habis; jaringan/timeout = tidak terjangkau. Label *offline brief* tetap dipertahankan. Hanya 404 yang mencoba model berikutnya; error lain berhenti langsung | Offline fallback yang jujur lebih berguna daripada yang kelihatan berhasil. |
 | Prompt Safety Analyst (§6.2) | **Prompt grounded** di `src/engine/safetyAnalyst.ts`: hanya mengutip angka dari JSON telemetri, status solver RK4 tetap otoritatif, batasan *cloud-shine* gamma eksternal dinyatakan eksplisit, state nominal tidak boleh dialih menjadi narrative darurat, tiap field maksimal 3 kalimat | Model yang tidak diberi aturan akan mengarang kondisi darurat dan membandingkan angka yang tidak ada di payload. |
 | Belum ada panduan MCP di website (§3) | **Modal `MCP`** (`McpGuideModal.tsx`): tiga langkah (build, arahkan klien, mode URL loopback), daftar klien yang didukung, resource dan tool yang diekspos, tombol salin per perintah, `role="dialog"`, Esc menutup, fokus terjebak di dalam dialog | Halaman web tidak bisa menjalankan MCP server lokal, jadi tanpa panduan pengguna tidak tahu cara menyambungkannya. Menambah tutorial ini menjawab permintaan eksplisit pemilik. |
+| `SHARE` (`#/cfg=...`), `API KEY` (BYOK), `Grounded Safety Analyst` (§3) | **Sudah ada**: tombol `SHARE` menyalin tautan `#cfg=...`, tombol `API KEY` membuka `ByokModal.tsx` (Zero-Key Demo / Gemini / Groq BYOK), dan `SmartInspector` menampilkan brief dari `safetyAnalyst.ts` | Milestone Hari 9-10 dan Hari 13. |
+| *Floating Component Dock* melayang di pojok kiri atas (§3) | **Kolom kiri tetap** (`ComponentDock.tsx` + `BlockInspector.tsx` + `FaultCard.tsx`, lebar 180–360 px, default 230 px) | Dock yang melayang menutupi kanvas dan tidak bisa dilebarkan; redesign workbench PR #6 memindahkannya ke kolom kiri yang bisa di-resize. |
+| Osiloskop 4 kanal di dalam Smart Inspector (§3) | **Bilah telemetri di bawah kanvas** (`TelemetryBar.tsx`, `scope-canvas`) | Grafik bergulir butuh lebar penuh; di kolom 320 px hanya tersisa garis kecil yang tidak terbaca. |
+| Kolom kanan Mode 02 = *IPCC / OWID Decarbonization Ledger* (§3, §8) | **Sudah terisi**: panel `DECARBONIZATION LEDGER (IPCC / OWID)` di `ImpactMapView.tsx`, berdampingan dengan panel dosis, skenario rilis, dan peak dose | Milestone Hari 11-12 mengirim ledger ke kolom kanan Mode 02 seperti yang dirancang dokumen ini. |
 
 ### 9.1. Batas yang perlu diketahui pembaca
 

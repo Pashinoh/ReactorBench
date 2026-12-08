@@ -10,12 +10,16 @@ export function CondenserSvg({
   coolingActive,
 }: CondenserSvgProps): JSX.Element {
   const highLoad = heatLoad > 0.7;
-  const coilColor = !coolingActive ? '#64748B' : highLoad ? '#F16D34' : '#38BDF8';
+  const coilColor = !coolingActive
+    ? 'var(--kind-inactive)'
+    : highLoad
+    ? 'var(--status-caution)'
+    : 'var(--kind-condenser)';
 
   return (
     <svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true">
       {/* Vertical radiator cooling fins */}
-      <g stroke="#64748B" strokeWidth={1.25} strokeOpacity={0.45} strokeLinecap="round">
+      <g stroke="var(--kind-condenser)" strokeWidth={1.25} strokeOpacity={0.45} strokeLinecap="round">
         {[28, 40, 52, 64, 76, 88].map((x) => (
           <line key={x} x1={x} y1={34} x2={x} y2={98} />
         ))}
@@ -35,7 +39,7 @@ export function CondenserSvg({
       {coolingActive && (
         <g
           className="schematic-heat-wave"
-          stroke={highLoad ? '#F16D34' : '#22D3EE'}
+          stroke={highLoad ? 'var(--status-caution)' : 'var(--kind-condenser)'}
           strokeWidth={1.25}
           fill="none"
           strokeLinecap="round"

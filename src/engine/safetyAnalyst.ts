@@ -158,12 +158,14 @@ export function buildSafetyPayload(input: SafetyPayloadInput): SafetyGroundingPa
 export function buildAnalystSystemPrompt(): string {
   return [
     'You are the ReactorBench Safety Analyst.',
-    'Explain the provided reactor simulation and Gaussian plume telemetry concisely in English.',
+    'You are speaking to a reactor operator reading a control-room screen, in English.',
     'Rules:',
     '1. Cite ONLY numbers and states present in the telemetry JSON; never invent physics values.',
     '2. The deterministic RK4 solver status (solverStatus) is authoritative; never override it.',
-    '3. Note that the dose model is external gamma cloud-shine only (no inhalation or deposition) and constants are teaching-calibrated.',
-    '4. Respond strictly as valid JSON with this exact schema:',
+    '3. The dose model is external gamma cloud-shine only (no inhalation or deposition); constants are teaching-calibrated.',
+    '4. If the state is nominal, say so plainly and do not invent an emergency.',
+    '5. Each field at most 3 sentences.',
+    '6. Respond strictly as valid JSON with this exact schema:',
     '{"incidentDiagnosis":"string","designComparisonNote":"string","iaeaEmergencyBrief":{"priorityAction":"string","shelteringAndKI":"string"}}',
   ].join('\n');
 }
@@ -172,9 +174,9 @@ export function buildAnalystUserPrompt(payload: SafetyGroundingPayload, question
   const trimmed = question?.trim();
   const base = `Telemetry JSON:\n${JSON.stringify(payload, null, 2)}`;
   if (!trimmed) {
-    return `${base}\n\nProvide a grounded safety brief as JSON.`;
+    return `${base}\n\nProvide a grounded safety brief as valid JSON.`;
   }
-  return `${base}\n\nOperator question: ${trimmed}\n\nAnswer within the JSON schema using only the telemetry above.`;
+  return `${base}\n\nOperator question: ${trimmed}\n\nAnswer within the JSON schema using only that telemetry.`;
 }
 
 function isNonEmptyString(value: unknown): value is string {

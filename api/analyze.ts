@@ -21,8 +21,20 @@ export const config = {
 const MAX_BODY_BYTES = 4096;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 15;
-const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-20b';
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+
+const GROQ_MODEL_CANDIDATES = [
+  'openai/gpt-oss-20b',
+  'openai/gpt-oss-120b',
+  'qwen/qwen3.8-27b',
+  'llama-3.3-70b-versatile',
+  'llama-3.1-8b-instant',
+];
+
+const GEMINI_MODEL_CANDIDATES = [
+  'gemini-3.6-flash',
+  'gemini-3-flash-preview',
+  'gemini-3.5-flash-lite',
+];
 
 export interface ServerEnv {
   GROQ_API_KEY?: string;
@@ -78,27 +90,36 @@ async function callGroq(
   payload: SafetyGroundingPayload,
   question: string | undefined,
   fetchImpl: typeof fetch,
-) {
-  const res = await fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: DEFAULT_GROQ_MODEL,
-      messages: [
-        { role: 'system', content: buildAnalystSystemPrompt() },
-        { role: 'user', content: buildAnalystUserPrompt(payload, question) },
-      ],
-      response_format: { type: 'json_object' },
-      temperature: 0.2,
-    }),
-  });
-  if (!res.ok) return null;
-  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  const parsed = parseAnalystResponse(data.choices?.[0]?.message?.content ?? '');
-  return parsed ? { ...parsed, provider: 'groq' as const, model: DEFAULT_GROQ_MODEL } : null;
+): Promise<{ incidentDiagnosis: string; designComparisonNote: string; iaeaEmergencyBrief: { priorityAction: string; shelteringAndKI: string }; provider: 'groq'; model: string } | null> {
+  for (const model of GROQ_MODEL_CANDIDATES) {
+    try {
+      const res = await fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: 'system', content: buildAnalystSystemPrompt() },
+            { role: 'user', content: buildAnalystUserPrompt(payload, question) },
+          ],
+          response_format: { type: 'json_object' },
+          temperature: 0.2,
+        }),
+      });
+      if (!res.ok) continue;
+      const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+      const parsed = parseAnalystResponse(data.choices?.[0]?.message?.content ?? '');
+      if (parsed) {
+        return { ...parsed, provider: 'groq', model };
+      }
+    } catch {
+      // Try next model
+    }
+  }
+  return null;
 }
 
 async function callGemini(
@@ -106,33 +127,42 @@ async function callGemini(
   payload: SafetyGroundingPayload,
   question: string | undefined,
   fetchImpl: typeof fetch,
-) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${DEFAULT_GEMINI_MODEL}:generateContent`;
-  const res = await fetchImpl(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey,
-    },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: buildAnalystSystemPrompt() }] },
-      contents: [{ role: 'user', parts: [{ text: buildAnalystUserPrompt(payload, question) }] }],
-      generationConfig: {
-        responseMimeType: 'application/json',
-        temperature: 0.2,
-      },
-    }),
-  });
-  if (!res.ok) return null;
-  const data = (await res.json()) as {
-    candidates?: { content?: { parts?: { text?: string }[] } }[];
-  };
-  const rawText =
-    data.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text ?? '')
-      .join('') ?? '';
-  const parsed = parseAnalystResponse(rawText);
-  return parsed ? { ...parsed, provider: 'gemini' as const, model: DEFAULT_GEMINI_MODEL } : null;
+): Promise<{ incidentDiagnosis: string; designComparisonNote: string; iaeaEmergencyBrief: { priorityAction: string; shelteringAndKI: string }; provider: 'gemini'; model: string } | null> {
+  for (const model of GEMINI_MODEL_CANDIDATES) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+      const res = await fetchImpl(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: buildAnalystSystemPrompt() }] },
+          contents: [{ role: 'user', parts: [{ text: buildAnalystUserPrompt(payload, question) }] }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.2,
+          },
+        }),
+      });
+      if (!res.ok) continue;
+      const data = (await res.json()) as {
+        candidates?: { content?: { parts?: { text?: string }[] } }[];
+      };
+      const rawText =
+        data.candidates?.[0]?.content?.parts
+          ?.map((part) => part.text ?? '')
+          .join('') ?? '';
+      const parsed = parseAnalystResponse(rawText);
+      if (parsed) {
+        return { ...parsed, provider: 'gemini', model };
+      }
+    } catch {
+      // Try next model
+    }
+  }
+  return null;
 }
 
 export async function handleAnalyzeRequest(

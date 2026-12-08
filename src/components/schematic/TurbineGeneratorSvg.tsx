@@ -11,8 +11,8 @@ export function TurbineGeneratorSvg({
   outputMw,
   isSpinning,
 }: TurbineGeneratorSvgProps): JSX.Element {
-  const genColor = isSpinning && outputMw > 1 ? '#FACC15' : '#64748B';
-  const steamColor = isSpinning ? '#22D3EE' : '#64748B';
+  const genColor = isSpinning && outputMw > 1 ? 'var(--kind-power-grid)' : 'var(--kind-inactive)';
+  const steamColor = isSpinning ? 'var(--kind-turbine-generator)' : 'var(--kind-inactive)';
   const bladeOpacity = isSpinning ? 0.55 + Math.min(0.45, rpm / 3600) : 0.35;
 
   return (

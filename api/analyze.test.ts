@@ -103,8 +103,8 @@ describe('/api/analyze proxy', () => {
     );
     expect(res.status).toBe(200);
     const data = (await res.json()) as { provider: string; model: string; incidentDiagnosis: string };
-    expect(urls[0]).toContain('api.groq.com');
-    expect(urls[1]).toContain('generativelanguage.googleapis.com');
+    expect(urls.some((u) => u.includes('api.groq.com'))).toBe(true);
+    expect(urls.some((u) => u.includes('generativelanguage.googleapis.com'))).toBe(true);
     expect(data.provider).toBe('gemini');
     expect(data.incidentDiagnosis).toBe('Steady state nominal.');
   });
@@ -158,5 +158,65 @@ describe('/api/analyze proxy', () => {
       1000,
     );
     expect(blockedRes.status).toBe(429);
+  });
+
+  it('tries candidate models in order for Groq until one succeeds', async () => {
+    let callCount = 0;
+    const mockFetch: typeof fetch = async (url) => {
+      callCount += 1;
+      if (String(url).includes('api.groq.com')) {
+        // First call (gpt-oss-20b) fails, second call succeeds
+        if (callCount === 1) {
+          return new Response('error', { status: 404 });
+        }
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: VALID_BRIEF_JSON } }],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('not found', { status: 404 });
+    };
+
+    const req = new Request('http://localhost/api/analyze', {
+      method: 'POST',
+      body: JSON.stringify({ payload: makePayload() }),
+    });
+    const res = await handleAnalyzeRequest(req, { GROQ_API_KEY: 'test-groq' }, mockFetch);
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as { provider: string; model: string };
+    expect(data.provider).toBe('groq');
+    expect(data.model).toBe('openai/gpt-oss-120b'); // Second candidate that succeeded
+  });
+
+  it('tries candidate models in order for Gemini until one succeeds', async () => {
+    let callCount = 0;
+    const mockFetch: typeof fetch = async (url) => {
+      callCount += 1;
+      if (String(url).includes('generativelanguage.googleapis.com')) {
+        // First model fails, second succeeds
+        if (callCount === 1) {
+          return new Response('error', { status: 404 });
+        }
+        return new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: VALID_BRIEF_JSON }] } }],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('not found', { status: 404 });
+    };
+
+    const req = new Request('http://localhost/api/analyze', {
+      method: 'POST',
+      body: JSON.stringify({ payload: makePayload() }),
+    });
+    const res = await handleAnalyzeRequest(req, { GEMINI_API_KEY: 'test-gemini' }, mockFetch);
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as { provider: string; model: string };
+    expect(data.provider).toBe('gemini');
+    expect(data.model).toBe('gemini-3-flash-preview'); // Second candidate that succeeded
   });
 });

@@ -3,14 +3,22 @@ import { appStore, type AppSnapshot } from '../../store/useAppStore';
 import {
   GEMINI_MODELS,
   GROQ_MODELS,
+  getDefaultGeminiModel,
+  getDefaultGroqModel,
+  listGeminiModels as fetchGeminiModels,
+  listGroqModels as fetchGroqModels,
+  selectBestModelFromList,
   type AiConfig,
   type AiProviderMode,
-  type GeminiModel,
-  type GroqModel,
 } from '../../services/aiAdapter';
 
 interface ByokModalProps {
   snapshot: AppSnapshot;
+}
+
+/** Keep the selected model id selectable even when it is not in the offered list. */
+function withCurrent(models: string[], current: string): string[] {
+  return models.includes(current) ? models : [current, ...models];
 }
 
 const MODES: { id: AiProviderMode; label: string; hint: string }[] = [
@@ -33,6 +41,48 @@ const MODES: { id: AiProviderMode; label: string; hint: string }[] = [
 
 export default function ByokModal({ snapshot }: ByokModalProps): JSX.Element {
   const [draft, setDraft] = useState<AiConfig>(() => ({ ...snapshot.aiConfig }));
+  const [loadingGeminiModels, setLoadingGeminiModels] = useState(false);
+  const [loadingGroqModels, setLoadingGroqModels] = useState(false);
+  const [geminiLoadError, setGeminiLoadError] = useState(false);
+  const [groqLoadError, setGroqLoadError] = useState(false);
+  const [liveGeminiModels, setLiveGeminiModels] = useState<string[]>([]);
+  const [liveGroqModels, setLiveGroqModels] = useState<string[]>([]);
+
+  const handleLoadGeminiModels = async (): Promise<void> => {
+    if (!draft.geminiKey.trim()) return;
+    setLoadingGeminiModels(true);
+    setGeminiLoadError(false);
+    const available = await fetchGeminiModels(draft.geminiKey.trim());
+    setLoadingGeminiModels(false);
+    if (available.length === 0) {
+      setGeminiLoadError(true);
+      setLiveGeminiModels([]);
+      return;
+    }
+    setLiveGeminiModels(available);
+    const best = selectBestModelFromList(available);
+    if (best) {
+      setDraft((prev) => ({ ...prev, geminiModel: best }));
+    }
+  };
+
+  const handleLoadGroqModels = async (): Promise<void> => {
+    if (!draft.groqKey.trim()) return;
+    setLoadingGroqModels(true);
+    setGroqLoadError(false);
+    const available = await fetchGroqModels(draft.groqKey.trim());
+    setLoadingGroqModels(false);
+    if (available.length === 0) {
+      setGroqLoadError(true);
+      setLiveGroqModels([]);
+      return;
+    }
+    setLiveGroqModels(available);
+    const best = selectBestModelFromList(available);
+    if (best) {
+      setDraft((prev) => ({ ...prev, groqModel: best }));
+    }
+  };
 
   const handleSave = (): void => {
     appStore.saveAiConfig(draft);
@@ -44,11 +94,26 @@ export default function ByokModal({ snapshot }: ByokModalProps): JSX.Element {
     setDraft({
       mode: 'zero-key-demo',
       geminiKey: '',
-      geminiModel: 'gemini-2.5-flash',
+      geminiModel: getDefaultGeminiModel(),
       groqKey: '',
-      groqModel: 'openai/gpt-oss-20b',
+      groqModel: getDefaultGroqModel(),
     });
+    setGeminiLoadError(false);
+    setGroqLoadError(false);
+    setLiveGeminiModels([]);
+    setLiveGroqModels([]);
   };
+
+  // The stored model id can be an older one that the static list no longer
+  // carries, so it is always offered as an option instead of vanishing.
+  const displayedGeminiModels = withCurrent(
+    liveGeminiModels.length > 0 ? liveGeminiModels : [...GEMINI_MODELS],
+    draft.geminiModel,
+  );
+  const displayedGroqModels = withCurrent(
+    liveGroqModels.length > 0 ? liveGroqModels : [...GROQ_MODELS],
+    draft.groqModel,
+  );
 
   return (
     <div
@@ -114,26 +179,41 @@ export default function ByokModal({ snapshot }: ByokModalProps): JSX.Element {
                 }
               />
 
-              <label className="modal-field__label" htmlFor="byok-gemini-model">
-                Gemini Model
-              </label>
-              <select
-                id="byok-gemini-model"
-                className="preset-select"
-                value={draft.geminiModel}
-                onChange={(event) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    geminiModel: event.target.value as GeminiModel,
-                  }))
-                }
-              >
-                {GEMINI_MODELS.map((model) => (
-                  <option key={model} value={model}>
-                    {model}
-                  </option>
-                ))}
-              </select>
+              <div className="modal-field-row">
+                <div className="modal-field-row__select">
+                  <label className="modal-field__label" htmlFor="byok-gemini-model">
+                    Gemini Model
+                  </label>
+                  <select
+                    id="byok-gemini-model"
+                    className="preset-select"
+                    value={draft.geminiModel}
+                    onChange={(event) =>
+                      setDraft((prev) => ({ ...prev, geminiModel: event.target.value }))
+                    }
+                    disabled={loadingGeminiModels}
+                  >
+                    {displayedGeminiModels.map((model) => (
+                      <option key={model} value={model}>
+                        {model}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  className="button"
+                  onClick={handleLoadGeminiModels}
+                  disabled={loadingGeminiModels || !draft.geminiKey.trim()}
+                >
+                  {loadingGeminiModels ? 'LOADING...' : 'LOAD AVAILABLE MODELS'}
+                </button>
+              </div>
+              {geminiLoadError && (
+                <span className="modal-field__error">
+                  Failed to load models. Check API key and network connection.
+                </span>
+              )}
             </div>
           )}
 
@@ -154,26 +234,41 @@ export default function ByokModal({ snapshot }: ByokModalProps): JSX.Element {
                 }
               />
 
-              <label className="modal-field__label" htmlFor="byok-groq-model">
-                Groq Model
-              </label>
-              <select
-                id="byok-groq-model"
-                className="preset-select"
-                value={draft.groqModel}
-                onChange={(event) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    groqModel: event.target.value as GroqModel,
-                  }))
-                }
-              >
-                {GROQ_MODELS.map((model) => (
-                  <option key={model} value={model}>
-                    {model}
-                  </option>
-                ))}
-              </select>
+              <div className="modal-field-row">
+                <div className="modal-field-row__select">
+                  <label className="modal-field__label" htmlFor="byok-groq-model">
+                    Groq Model
+                  </label>
+                  <select
+                    id="byok-groq-model"
+                    className="preset-select"
+                    value={draft.groqModel}
+                    onChange={(event) =>
+                      setDraft((prev) => ({ ...prev, groqModel: event.target.value }))
+                    }
+                    disabled={loadingGroqModels}
+                  >
+                    {displayedGroqModels.map((model) => (
+                      <option key={model} value={model}>
+                        {model}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  className="button"
+                  onClick={handleLoadGroqModels}
+                  disabled={loadingGroqModels || !draft.groqKey.trim()}
+                >
+                  {loadingGroqModels ? 'LOADING...' : 'LOAD AVAILABLE MODELS'}
+                </button>
+              </div>
+              {groqLoadError && (
+                <span className="modal-field__error">
+                  Failed to load models. Check API key and network connection.
+                </span>
+              )}
             </div>
           )}
 

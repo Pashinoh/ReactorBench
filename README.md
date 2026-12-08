@@ -1,8 +1,8 @@
 # ReactorBench
 
 Modular nuclear reactor physics workbench: deterministic point-kinetics simulation, atmospheric
-dispersion and dose zoning, a 60 FPS Mode 01 workbench, an advisory client-side neural surrogate,
-and a local MCP server that lets any AI agent drive the same solver.
+dispersion and dose zoning, a Mode 01 workbench, an advisory client-side neural surrogate, a
+grounded AI safety analyst, and a local MCP server that lets any AI agent drive the same solver.
 
 The repository currently contains the **physics core** (sprint days 1-2), the **advisory surrogate**
 (days 3-4), the **Mode 01 workbench plus the local MCP server** (days 5-6), the **Mode 02
@@ -51,7 +51,7 @@ configuration launches the compiled server with plain `node <absolute path>`.
 | `src/engine/surrogateFeatures.ts` | The eight normalised surrogate inputs, shared by the dataset generator and the predictor so training and inference cannot drift apart. |
 | `src/engine/neuralPredictor.ts` | Pure-TypeScript forward pass of the offline-trained MLP: fuel temperature 10 seconds ahead, time to the damage threshold, a recommended rod insertion, plus the out-of-distribution score and confidence. |
 | `src/engine/reactorStatus.ts` | The solver-derived safety status (`nominal`, `caution`, `critical`) built from the preset thresholds. |
-| `src/engine/topologyEvaluator.ts` | The five-block catalogue, the medium-tagged port catalogue, the connection rules, the closed-loop detection, and the mapping from a topology to the solver inputs. |
+| `src/engine/topologyEvaluator.ts` | The eight-component catalogue (reactor core, control rods, coolant pump, heat sink, power grid, turbine generator, condenser, feedwater pump), the medium-tagged port catalogue, the connection rules, the closed-loop detection over any number of instances, and the mapping from a topology to the solver inputs. |
 | `src/engine/plumeField.ts` | The ground-dose field of a release scenario over a metric survey grid: per-cell dose rate and IAEA zone, the highest-dose cell, and the dose at an arbitrary point. Pure TypeScript, no DOM. |
 | `src/engine/safetyAnalyst.ts` | Pure telemetry grounding payload builder, prompt/JSON schema parser, calibrated Zero-Key Demo cache, and offline deterministic brief generator. |
 | `src/engine/missions.ts` | Pure definitions and cumulative progress evaluators for the three Guided Missions. |
@@ -65,13 +65,13 @@ single source of truth for the physics. `src/data/modelWeights.json` holds the t
 
 ## The Mode 01 workbench
 
-The workbench is one screen: a top bar, a component dock with the five blocks, an infinite canvas
+The workbench is one screen: a top bar, a component dock with the eight components, an infinite canvas
 with pan, cursor-centred zoom, 20 pixel grid snapping and port-to-port wiring, and a Smart
 Inspector that carries the contextual controls, four telemetry cells, a four-channel oscilloscope,
 and the Predictive Safety Guard.
 
 The render loop is fixed-step and wall-clock free. Every animation frame advances the solver by
-exactly 32 RK4 sub-steps of 0.5 ms, so one frame equals 16 ms of simulated time and a 60 FPS
+exactly 32 RK4 sub-steps of 0.5 ms, so one frame equals 16 ms of simulated time and a 60 Hz
 display plays the simulation at 1x. Simulation time comes from the step counter, never from a
 clock, so the trajectory is identical on every machine and matches the one the training pipeline
 produced. React receives a throttled snapshot about 15 times per second; the oscilloscope canvas
@@ -80,6 +80,12 @@ is mutated through refs on every frame.
 A coolant loop that is not closed is not a special case in the physics: the topology maps to a
 pump flow of zero, which is exactly the pump-failure input the solver already had. The power grid
 is optional, and the inspector reports that no electricity is being delivered.
+
+Any component type can be placed more than once. The topology evaluator works over instances
+rather than over kinds, so a second pump or a second heat sink is a normal part of the circuit
+instead of a special case, and the closed-loop detection follows the instances that actually form
+the cycle. A drop on a cell that already holds a block moves the new instance one block width to
+the side, so it stays visible instead of hiding under the first one.
 
 The five data-driven micro-animations read that same state: the core carries a thermal strip that
 tracks the fuel temperature, four control rods follow the rod insertion and drop on SCRAM, void
@@ -129,6 +135,28 @@ block into that client's configuration file without touching unrelated settings.
 npm run mcp:setup -- --print opencode
 npm run mcp:setup -- --write claude-desktop
 ```
+
+The website cannot spawn that server: it is a separate local program, and an AI client on the same
+machine talks to it. The `MCP` button in the top bar opens an in-app guide with the three commands
+above, the list of supported clients, and the loopback URL mode for clients that expect a URL
+instead of a command.
+
+## The AI safety analyst is grounded, and it is optional
+
+The Safety Analyst reads the live solver state, the surrogate advisory, the topology, and the peak
+dose, and sends that as a telemetry JSON payload to a model. The model may only cite numbers that
+are present in that payload, and the deterministic solver status stays authoritative in every
+answer.
+
+Three modes are offered. **Zero-Key Demo** answers from a calibrated cache for the three guided
+missions. **Gemini** and **Groq** use a bring-your-own key that is kept in `sessionStorage` only,
+is sent straight to the provider, and is never written to disk or to a `VITE_` variable. When the
+provider is unreachable, the key is rejected, or the model id is wrong, the app shows a
+deterministic offline brief and says plainly why, instead of pretending an AI answered.
+
+Model catalogues change faster than this repository does, so the API key dialog can load the
+model list the provider actually serves for that key, and the proxy tries the flash-tier models in
+order rather than betting on one id.
 
 ## The surrogate is advisory, the solver decides
 

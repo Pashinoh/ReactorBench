@@ -11,23 +11,14 @@ export function ReactorVesselSvg({
 }: ReactorVesselSvgProps): JSX.Element {
   const clampedTemp = Math.max(0, Math.min(1, (temperature - 280) / 900));
   const isHighHeat = clampedTemp > 0.7;
-  const thermalColor = isHighHeat ? '#EF4444' : '#F16D34';
+  // Hot vessel reads as critical; otherwise the reactor-kind accent.
+  const thermalColor = isHighHeat ? 'var(--status-critical)' : 'var(--kind-reactor-core)';
   const fillOpacity = 0.25 + clampedTemp * 0.65;
   const rodOffsetY = Math.max(0, Math.min(1, rodInsertion)) * 28;
 
   return (
     <svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true">
-      <defs>
-        <filter id="reactor-core-glow" x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation={1.5 + clampedTemp * 4} result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-
-      {/* CRDM housings */}
+      {/* CRDM housings (control) */}
       {[44, 60, 76].map((cx) => (
         <rect
           key={cx}
@@ -36,9 +27,9 @@ export function ReactorVesselSvg({
           width={6}
           height={10}
           rx={1.5}
-          fill="#38BDF8"
+          fill="var(--kind-control-rods)"
           fillOpacity={0.12}
-          stroke="#38BDF8"
+          stroke="var(--kind-control-rods)"
           strokeWidth={1.25}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -82,7 +73,7 @@ export function ReactorVesselSvg({
       />
 
       {/* 3 fuel assemblies */}
-      <g filter="url(#reactor-core-glow)">
+      <g>
         {[44, 60, 76].map((cx) => (
           <rect
             key={cx}
@@ -108,7 +99,7 @@ export function ReactorVesselSvg({
             y1={20}
             x2={cx}
             y2={48}
-            stroke="#38BDF8"
+            stroke="var(--kind-control-rods)"
             strokeWidth={2.5}
             strokeLinecap="round"
           />

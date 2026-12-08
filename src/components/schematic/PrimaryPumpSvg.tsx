@@ -9,7 +9,7 @@ export function PrimaryPumpSvg({
   isActive,
   flowRate,
 }: PrimaryPumpSvgProps): JSX.Element {
-  const strokeColor = isActive ? '#38BDF8' : '#64748B';
+  const strokeColor = isActive ? 'var(--kind-coolant-pump)' : 'var(--kind-inactive)';
   const durationS = Math.max(0.4, 2.0 - Math.max(0, Math.min(1, flowRate)) * 1.4);
 
   return (

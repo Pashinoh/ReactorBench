@@ -48,7 +48,7 @@ import {
 } from '../engine/topologyEvaluator';
 import { TelemetryBuffer } from './physicsBuffer';
 import { advanceFrame } from './simulation';
-import { snapToGrid } from './viewport';
+import { BLOCK_SIZE_PX, snapToGrid } from './viewport';
 
 /** React sees a new snapshot every sixth tick, about 10 times per second. */
 export const SNAPSHOT_INTERVAL_FRAMES = 6;
@@ -75,7 +75,6 @@ export interface AppSnapshot {
   status: SafetyStatus;
   prediction: SurrogatePrediction | null;
   telemetry: Telemetry;
-  fps: number;
   paused: boolean;
   userControls: UserControls;
   placed: PlacedBlock[];
@@ -128,7 +127,6 @@ class WorkbenchStore {
   private topology: TopologyEvaluation = evaluateTopology(this.placed, this.connections);
   private selectedBlockId: string | null = null;
   private paused = false;
-  private fps = 0;
   private mode: WorkMode = 'workbench';
   private scenario: PlumeScenario = { ...DEFAULT_RELEASE_SCENARIO };
   private peakPlume = buildPlumeField(this.scenario).peak;
@@ -139,6 +137,9 @@ class WorkbenchStore {
   private aiModalOpen = false;
   private deliveredEnergyJ = 0;
 
+  /** Monotonic counter for generating unique block IDs. */
+  private blockSeq = 0;
+
   private readonly buffer = new TelemetryBuffer();
   private readonly listeners = new Set<() => void>();
   private readonly frameListeners = new Set<() => void>();
@@ -148,8 +149,6 @@ class WorkbenchStore {
   private frameCount = 0;
   private lastFrameTimestamp = 0;
   private tickAccumulatorMs = 0;
-  private fpsWindowStart = 0;
-  private fpsWindowFrames = 0;
 
   private buildSnapshot(): AppSnapshot {
     return {
@@ -167,7 +166,6 @@ class WorkbenchStore {
         electricPowerW: this.state.electricPowerW,
         voidFraction: this.state.voidFraction,
       },
-      fps: this.fps,
       paused: this.paused,
       userControls: { ...this.userControls },
       placed: this.placed.map((block) => ({ ...block })),
@@ -242,8 +240,6 @@ class WorkbenchStore {
     if (this.rafId !== null) return;
     this.lastFrameTimestamp = 0;
     this.tickAccumulatorMs = 0;
-    this.fpsWindowStart = performance.now();
-    this.fpsWindowFrames = 0;
     this.rafId = requestAnimationFrame(this.frame);
   };
 
@@ -271,14 +267,6 @@ class WorkbenchStore {
       this.tickAccumulatorMs - TARGET_FRAME_INTERVAL_MS,
       TARGET_FRAME_INTERVAL_MS,
     );
-
-    this.fpsWindowFrames += 1;
-    const windowMs = timestamp - this.fpsWindowStart;
-    if (windowMs >= 1000) {
-      this.fps = Math.round((this.fpsWindowFrames * 1000) / windowMs);
-      this.fpsWindowFrames = 0;
-      this.fpsWindowStart = timestamp;
-    }
 
     const controls = solverControls(this.topology, this.userControls);
     if (!this.paused) {
@@ -482,14 +470,33 @@ class WorkbenchStore {
   };
 
   placeBlock = (kind: PlacedBlock['kind'], x: number, y: number): void => {
-    const existing = this.placed.find((block) => block.kind === kind);
-    if (existing) {
-      this.moveBlock(existing.id, x, y);
-      return;
+    // Always create a new block with a unique ID
+    let id: string;
+    do {
+      this.blockSeq += 1;
+      id = `block-${kind}-${this.blockSeq}`;
+    } while (this.placed.some((block) => block.id === id));
+
+    // Snap to grid. A drop on a cell that already holds a block would hide
+    // the new instance under it, so that one is moved a full block width to
+    // the side instead of landing on top.
+    const startX = snapToGrid(x);
+    const startY = snapToGrid(y);
+    let gridX = startX;
+    let gridY = startY;
+    const cellKey = (cx: number, cy: number): string => `${cx},${cy}`;
+    const occupied = new Set(this.placed.map((block) => cellKey(block.x, block.y)));
+
+    for (let attempt = 0; attempt < 64 && occupied.has(cellKey(gridX, gridY)); attempt += 1) {
+      const column = Math.floor(attempt / 4) + 1;
+      const row = attempt % 4;
+      gridX = startX + column * BLOCK_SIZE_PX;
+      gridY = startY + row * BLOCK_SIZE_PX;
     }
+
     this.placed = [
       ...this.placed,
-      { id: `block-${kind}-${this.placed.length}`, kind, x: snapToGrid(x), y: snapToGrid(y) },
+      { id, kind, x: gridX, y: gridY },
     ];
     this.refreshTopology();
     this.publish();

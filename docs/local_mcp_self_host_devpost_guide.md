@@ -200,7 +200,7 @@ Sebelum melakukan *submit* ke **AI OpenBuild** pada **11 Desember 2026 pukul 11:
 * [ ] **Live Interactive URL:** Tautan aplikasi publik (Vercel) yang langsung terbuka tanpa halaman *login*.
 * [ ] **Public GitHub Repository + Offline `.exe` Release:** Berisi kode sumber lengkap (`npm`), `README.md` berbahasa Inggris, `ml-training/train_surrogate.py`, `mcp-server/index.ts`, dan lampiran `ReactorBench_x64-setup.exe` di halaman *GitHub Releases*.
 * [ ] **Video Demo (Maksimal 2,5 Menit, Bahasa Inggris):**
-  * `0:00–0:25`: Pengenalan masalah & arsitektur ringan $60\text{ FPS}$ tanpa login.
+  * `0:00–0:25`: Pengenalan masalah & arsitektur ringan *real-time* tanpa login.
   * `0:25–1:15`: Eksperimen *Pump Failure* **Modern PWR/SMR vs Legacy RBMK** (menunjukkan *Client-Side Neural Meltdown Countdown* + diagnosis *Gemini Safety Analyst*).
   * `1:15–1:55`: Simulasi peta *Gaussian Plume*, rotasi arah angin, klik dosis $\text{mSv/jam}$, dan rekomendasi darurat **Gemini IAEA Advisor**.
   * `1:55–2:20`: Tampilan *Gemini BYOK Settings*, modul bukti iklim IPCC, dan tombol **"Run In-Browser Verification"** pada *Benchmark Drawer*.

@@ -21,7 +21,7 @@ export function SteamGeneratorSvg({
         y1={10}
         x2={60}
         y2={18}
-        stroke="#22D3EE"
+        stroke="var(--kind-heat-sink)"
         strokeWidth={1.75}
         strokeLinecap="round"
       />
@@ -29,9 +29,9 @@ export function SteamGeneratorSvg({
       {/* Bulbous vertical heat exchanger vessel */}
       <path
         d="M34 32 C34 18 86 18 86 32 L86 48 L78 58 L78 96 C78 104 42 104 42 96 L42 58 L34 48 Z"
-        fill="#22D3EE"
+        fill="var(--kind-heat-sink)"
         fillOpacity={0.12}
-        stroke="#22D3EE"
+        stroke="var(--kind-heat-sink)"
         strokeWidth={1.75}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -43,7 +43,7 @@ export function SteamGeneratorSvg({
         y1={levelY}
         x2={78}
         y2={levelY}
-        stroke="#38BDF8"
+        stroke="var(--medium-coolant)"
         strokeWidth={1.25}
         strokeDasharray="3 2"
       />
@@ -52,7 +52,7 @@ export function SteamGeneratorSvg({
       <path
         d="M50 100 V68 C50 56 70 56 70 68 V100"
         fill="none"
-        stroke="#F16D34"
+        stroke="var(--kind-heat-sink)"
         strokeWidth={1.75}
         strokeOpacity={0.4 + heatNorm * 0.6}
         strokeLinecap="round"
@@ -60,7 +60,7 @@ export function SteamGeneratorSvg({
       <path
         d="M55 100 V72 C55 64 65 64 65 72 V100"
         fill="none"
-        stroke="#F16D34"
+        stroke="var(--kind-heat-sink)"
         strokeWidth={1.25}
         strokeOpacity={0.35 + heatNorm * 0.65}
         strokeLinecap="round"
@@ -68,7 +68,7 @@ export function SteamGeneratorSvg({
 
       {/* Micro-bubbles when boiling is active */}
       {heatNorm > 0.15 && (
-        <g className="schematic-heat-wave" fill="#22D3EE">
+        <g className="schematic-heat-wave" fill="var(--kind-heat-sink)">
           <circle cx={52} cy={40} r={1.5} />
           <circle cx={62} cy={34} r={1.8} />
           <circle cx={68} cy={42} r={1.4} />

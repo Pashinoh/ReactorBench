@@ -1,6 +1,6 @@
 import { type JSX, useCallback, useEffect, useRef, useState } from 'react';
 import { appStore, type AppSnapshot } from '../../store/useAppStore';
-import { clampZoom, screenToWorld, snapToGrid, type Viewport } from '../../store/viewport';
+import { BLOCK_SIZE_PX, clampZoom, screenToWorld, snapToGrid, type Viewport } from '../../store/viewport';
 import {
   blockSpec,
   solverControls,
@@ -22,8 +22,8 @@ interface InfiniteCanvasProps {
   snapshot: AppSnapshot;
 }
 
-const BLOCK_WIDTH = 120;
-const BLOCK_HEIGHT = 120;
+const BLOCK_WIDTH = BLOCK_SIZE_PX;
+const BLOCK_HEIGHT = BLOCK_SIZE_PX;
 const PORT_RADIUS = 6;
 const GRID_SIZE = 20;
 
@@ -412,7 +412,7 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
   const connectionColour = (medium: string): string => {
     if (medium === 'coolant') return 'var(--medium-coolant)';
     if (medium === 'steam') return 'var(--medium-steam)';
-    return '#A855F7';
+    return 'var(--medium-control)';
   };
 
   return (
@@ -542,7 +542,7 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
                 <path
                   className={`connection-path ${flowing ? 'connection-path--flow' : ''} ${isCutHovered ? 'connection-path--cut' : ''}`}
                   d={pathD}
-                  stroke={isCutHovered ? '#EF4444' : colour}
+                  stroke={isCutHovered ? 'var(--status-critical)' : colour}
                   style={
                     flowing && !isCutHovered
                       ? { animationDuration: `${flowDurationS.toFixed(2)}s` }
@@ -564,10 +564,10 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
                       setCutHoverKey(null);
                     }}
                   >
-                    <circle r={9} fill="#1b2028" stroke="#EF4444" strokeWidth={1.5} />
+                    <circle r={9} fill="#1b2028" stroke="var(--status-critical)" strokeWidth={1.5} />
                     <path
                       d="M-3 -3 L3 3 M3 -3 L-3 3"
-                      stroke="#EF4444"
+                      stroke="var(--status-critical)"
                       strokeWidth={1.8}
                       strokeLinecap="round"
                     />
@@ -586,7 +586,7 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
               const fromPort = blockSpec(fromBlock!.kind).ports.find(
                 (p) => p.id === pendingPort.portId
               );
-              const colour = fromPort ? connectionColour(fromPort.medium) : '#38BDF8';
+              const colour = fromPort ? connectionColour(fromPort.medium) : 'var(--medium-coolant)';
               return (
                 <path
                   className="connection-preview"
@@ -604,7 +604,7 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
             return (
               <g
                 key={block.id}
-                className={`block-node pid-node ${isSelected ? 'block-node--selected' : ''}`}
+                className={`block-node pid-node pid-node--${block.kind} ${isSelected ? 'block-node--selected' : ''}`}
                 transform={`translate(${block.x}, ${block.y})`}
                 onPointerDown={(event) => handleBlockPointerDown(event, block)}
                 onContextMenu={(event) => {
@@ -630,6 +630,19 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
                   fill="transparent"
                   pointerEvents="all"
                 />
+
+                {/* Flat instrument card: elevated fill, hairline frame, small radius */}
+                <rect
+                  className="pid-node__card"
+                  x={0}
+                  y={0}
+                  width={BLOCK_WIDTH}
+                  height={BLOCK_HEIGHT}
+                  rx={4}
+                />
+
+                {/* Kind accent rule along the top edge (identifies component type) */}
+                <rect className="pid-node__accent" x={0} y={0} width={BLOCK_WIDTH} height={2} />
 
                 {/* Selection ring */}
                 {isSelected && (

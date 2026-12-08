@@ -9,7 +9,7 @@ export function PowerGridSvg({
   gridConnected,
   loadMw,
 }: PowerGridSvgProps): JSX.Element {
-  const color = gridConnected ? '#FACC15' : '#64748B';
+  const color = gridConnected ? 'var(--kind-power-grid)' : 'var(--kind-inactive)';
   const fillOpacity = gridConnected && loadMw > 0 ? 0.15 : 0.08;
 
   return (

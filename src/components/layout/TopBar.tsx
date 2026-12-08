@@ -5,6 +5,7 @@ import { encodeShareHash } from '../../utils/urlHashCodec';
 
 interface TopBarProps {
   snapshot: ReturnType<typeof useAppSnapshot>;
+  onOpenMcpGuide?: () => void;
 }
 
 const PRESETS: { id: string; label: string }[] = [
@@ -12,8 +13,8 @@ const PRESETS: { id: string; label: string }[] = [
   { id: 'LEGACY_RBMK', label: 'LEGACY RBMK' },
 ];
 
-export default function TopBar({ snapshot }: TopBarProps): JSX.Element {
-  const { presetId, mode, fps, paused, userControls, topology, activeMissionId, aiConfig } = snapshot;
+export default function TopBar({ snapshot, onOpenMcpGuide }: TopBarProps): JSX.Element {
+  const { presetId, mode, paused, userControls, topology, activeMissionId, aiConfig } = snapshot;
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
 
@@ -169,9 +170,16 @@ export default function TopBar({ snapshot }: TopBarProps): JSX.Element {
           {keyBadge}
         </button>
 
-        <div className="fps-readout" aria-label={`${fps} frames per second`}>
-          {fps} FPS
-        </div>
+        {onOpenMcpGuide && (
+          <button
+            type="button"
+            className="button"
+            onClick={onOpenMcpGuide}
+            aria-label="Open MCP connection guide"
+          >
+            MCP
+          </button>
+        )}
       </div>
     </header>
   );

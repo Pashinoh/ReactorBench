@@ -52,6 +52,50 @@ describe('safetyAnalyst payload & prompts', () => {
     expect(user).toContain('Why is it stable?');
     expect(user).toContain('MODERN_PWR');
   });
+
+  it('states solver-authoritative rule in system prompt', () => {
+    const system = buildAnalystSystemPrompt();
+    expect(system).toContain('authoritative');
+    expect(system).toContain('never override');
+  });
+
+  it('states cloud-shine limitation in system prompt', () => {
+    const system = buildAnalystSystemPrompt();
+    expect(system).toContain('cloud-shine');
+    expect(system).toContain('no inhalation');
+    expect(system).toContain('deposition');
+  });
+
+  it('includes length limit in system prompt', () => {
+    const system = buildAnalystSystemPrompt();
+    expect(system).toContain('3 sentences');
+  });
+
+  it('includes operator audience in system prompt', () => {
+    const system = buildAnalystSystemPrompt();
+    expect(system).toContain('operator');
+    expect(system).toContain('control-room');
+  });
+
+  it('includes telemetry JSON in user prompt', () => {
+    const payload = nominalPayload();
+    const user = buildAnalystUserPrompt(payload);
+    expect(user).toContain('Telemetry JSON');
+    expect(user).toContain('MODERN_PWR');
+  });
+
+  it('includes operator question in user prompt when provided', () => {
+    const payload = nominalPayload();
+    const user = buildAnalystUserPrompt(payload, 'What is the power?');
+    expect(user).toContain('Operator question');
+    expect(user).toContain('What is the power?');
+  });
+
+  it('instructs using only the telemetry JSON in user prompt when question provided', () => {
+    const payload = nominalPayload();
+    const user = buildAnalystUserPrompt(payload, 'What is the power?');
+    expect(user).toContain('using only that telemetry');
+  });
 });
 
 describe('parseAnalystResponse', () => {

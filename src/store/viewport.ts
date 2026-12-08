@@ -10,6 +10,8 @@ export const MIN_ZOOM = 0.35;
 export const MAX_ZOOM = 2.2;
 /** World units of one grid cell; the spec calls this 20 pixels at 100 percent. */
 export const GRID_SIZE_PX = 20;
+/** Footprint of one block on the canvas, in world units. */
+export const BLOCK_SIZE_PX = 120;
 
 export interface Viewport {
   panX: number;

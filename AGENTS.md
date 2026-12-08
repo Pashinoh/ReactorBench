@@ -59,8 +59,10 @@ reproducible install used by CI and the Docker build.
    in the impact-and-map view.
 6. **No secrets in the repository.** The Gemini BYOK key lives in `sessionStorage` only; the server
    key lives in a Vercel environment variable without a `VITE_` prefix. Run
-   `grep -rn "AIza" .` before any release.
-7. **Scope discipline.** The product shape is 5 blocks, 2 modes, 1 inspector. New UI surfaces need a
+   `grep -rn "AIza" .` before any release. Model ids change faster than this repository does, so the
+   adapter loads the provider's live model list and tries candidate ids in order instead of betting on
+   one hardcoded id.
+7. **Scope discipline.** The product shape is 8 components, 2 modes, 1 inspector. New UI surfaces need a
    reason tied to one of them.
 8. **The MCP server is a developer tool.** It speaks stdio by default, binds its optional HTTP
    transport to loopback, is never imported from `src/`, and treats a preset write as a dry run

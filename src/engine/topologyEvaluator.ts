@@ -1,5 +1,5 @@
 /**
- * Block graph of the five-block workbench.
+ * Block graph of the eight-component workbench.
  *
  * Pure TypeScript: the canvas asks this module what the graph means, and the
  * answer is the solver's input. No physics lives here, and an open thermal
@@ -225,21 +225,20 @@ export function checkConnection(
   return null;
 }
 
-function linkExists(
+function linkedBlocks(
   placed: PlacedBlock[],
   connections: Connection[],
   from: { kind: BlockKind; portId: string },
   to: { kind: BlockKind; portId: string },
-): boolean {
-  const fromBlock = placed.find((block) => block.kind === from.kind);
-  const toBlock = placed.find((block) => block.kind === to.kind);
-  if (!fromBlock || !toBlock) return false;
-  return connections.some(
-    (connection) =>
-      connection.from.blockId === fromBlock.id &&
-      connection.from.portId === from.portId &&
-      connection.to.blockId === toBlock.id &&
-      connection.to.portId === to.portId,
+): PlacedBlock[] {
+  return placed.filter(
+    (block) => block.kind === from.kind && connections.some(
+      (connection) =>
+        connection.from.blockId === block.id &&
+        connection.from.portId === from.portId &&
+        findBlock(placed, connection.to.blockId)?.kind === to.kind &&
+        connection.to.portId === to.portId,
+    ),
   );
 }
 
@@ -256,22 +255,57 @@ export interface TopologyEvaluation {
   basePumpFlowMultiplier: number;
 }
 
-export function evaluateTopology(placed: PlacedBlock[], connections: Connection[]): TopologyEvaluation {
-  const closedCoolantLoop =
-    linkExists(placed, connections, { kind: 'reactor-core', portId: 'coolant-out' }, { kind: 'heat-sink', portId: 'hot-in' }) &&
-    linkExists(placed, connections, { kind: 'heat-sink', portId: 'cold-out' }, { kind: 'coolant-pump', portId: 'suction' }) &&
-    linkExists(placed, connections, { kind: 'coolant-pump', portId: 'discharge' }, { kind: 'reactor-core', portId: 'coolant-in' });
+/**
+ * Check if there's any valid coolant cycle among the placed blocks.
+ * Returns the cycle block IDs if found, or null if no consistent cycle exists.
+ * A valid cycle requires: core(coolant-out) -> sink(hot-in) -> pump(suction) -> core(coolant-in)
+ * using the SAME instances for all three links.
+ */
+function findClosedCoolantCycle(
+  placed: PlacedBlock[],
+  connections: Connection[],
+): { coreId: string; sinkId: string; pumpId: string } | null {
+  // Get all cores with their coolant-out connections
+  const cores = placed.filter((b) => b.kind === 'reactor-core');
+  for (const core of cores) {
+    // Find heat sinks connected to this core's coolant-out
+    const sinks = placed.filter((b) => b.kind === 'heat-sink');
+    for (const sink of sinks) {
+      if (!connections.some(
+        (c) => c.from.blockId === core.id && c.from.portId === 'coolant-out' &&
+             c.to.blockId === sink.id && c.to.portId === 'hot-in',
+      )) continue;
 
-  const core = placed.find((block) => block.kind === 'reactor-core');
-  const sink = placed.find((block) => block.kind === 'heat-sink');
-  const pump = placed.find((block) => block.kind === 'coolant-pump');
+      // Find pumps connected to this sink's cold-out
+      const pumps = placed.filter((b) => b.kind === 'coolant-pump');
+      for (const pump of pumps) {
+        if (!connections.some(
+          (c) => c.from.blockId === sink.id && c.from.portId === 'cold-out' &&
+               c.to.blockId === pump.id && c.to.portId === 'suction',
+        )) continue;
+
+        // Check if this pump's discharge connects back to this core's coolant-in
+        if (connections.some(
+          (c) => c.from.blockId === pump.id && c.from.portId === 'discharge' &&
+               c.to.blockId === core.id && c.to.portId === 'coolant-in',
+        )) {
+          return { coreId: core.id, sinkId: sink.id, pumpId: pump.id };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+export function evaluateTopology(placed: PlacedBlock[], connections: Connection[]): TopologyEvaluation {
+  const cycle = findClosedCoolantCycle(placed, connections);
 
   return {
-    closedCoolantLoop,
-    coolantCycle: closedCoolantLoop && core && sink && pump ? [core.id, sink.id, pump.id] : [],
-    gridConnected: linkExists(placed, connections, { kind: 'reactor-core', portId: 'steam-out' }, { kind: 'power-grid', portId: 'steam-in' }),
-    rodControlConnected: linkExists(placed, connections, { kind: 'control-rods', portId: 'rod-drive' }, { kind: 'reactor-core', portId: 'rod-drive' }),
-    basePumpFlowMultiplier: closedCoolantLoop ? 1 : 0,
+    closedCoolantLoop: cycle !== null,
+    coolantCycle: cycle ? [cycle.coreId, cycle.sinkId, cycle.pumpId] : [],
+    gridConnected: linkedBlocks(placed, connections, { kind: 'reactor-core', portId: 'steam-out' }, { kind: 'power-grid', portId: 'steam-in' }).length > 0,
+    rodControlConnected: linkedBlocks(placed, connections, { kind: 'control-rods', portId: 'rod-drive' }, { kind: 'reactor-core', portId: 'rod-drive' }).length > 0,
+    basePumpFlowMultiplier: cycle ? 1 : 0,
   };
 }
 

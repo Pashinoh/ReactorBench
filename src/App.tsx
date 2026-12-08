@@ -9,11 +9,12 @@ import TelemetryBar from './components/workbench/TelemetryBar';
 import SmartInspector from './components/inspector/SmartInspector';
 import ImpactMapView from './components/impact/ImpactMapView';
 import ByokModal from './components/layout/ByokModal';
+import McpGuideModal from './components/layout/McpGuideModal';
 import { decodeShareHash } from './utils/urlHashCodec';
 
 /**
- * The render loop (60 FPS physics + oscilloscope) lives outside React and is
- * started/stopped from this single effect. A mount guard ref prevents the
+ * The render loop (fixed-step physics + oscilloscope) lives outside React and
+ * is started/stopped from this single effect. A mount guard ref prevents the
  * React StrictMode double-mount from launching two loops at once.
  */
 export default function App(): JSX.Element {
@@ -23,6 +24,7 @@ export default function App(): JSX.Element {
   const [leftWidth, setLeftWidth] = useState(230);
   const [rightWidth, setRightWidth] = useState(320);
   const [bottomHeight, setBottomHeight] = useState(124);
+  const [mcpGuideOpen, setMcpGuideOpen] = useState(false);
 
   const startDrag = (
     axis: 'left' | 'right' | 'bottom',
@@ -74,7 +76,7 @@ export default function App(): JSX.Element {
       style={!isImpact ? { gridTemplateColumns: `1fr 4px ${rightWidth}px` } : undefined}
     >
       <header className="top-bar-zone">
-        <TopBar snapshot={snapshot} />
+        <TopBar snapshot={snapshot} onOpenMcpGuide={() => setMcpGuideOpen(true)} />
       </header>
       <main className="canvas-zone">
         {/* Both views stay mounted so the workbench viewport survives a visit
@@ -128,6 +130,7 @@ export default function App(): JSX.Element {
         <SmartInspector snapshot={snapshot} />
       </aside>
       {snapshot.aiModalOpen && <ByokModal snapshot={snapshot} />}
+      {mcpGuideOpen && <McpGuideModal open={mcpGuideOpen} onClose={() => setMcpGuideOpen(false)} />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
-# ReactorBench — Frontend & 60 FPS Infinite Canvas Specification
+# ReactorBench — Frontend & Infinite Canvas Specification
 
-Dokumen ini merinci spesifikasi antarmuka **Swiss Minimalist Infinite Canvas**, arsitektur kerja **5 Blok Komponen + 2 Mode Kerja + 1 Smart Inspector**, mekanika *viewport pan & zoom* ($0.35\times\text{--}2.2\times$) dengan *grid snapping* $20\text{ px}$, *pipeline* performa $60\text{ FPS}$ tanpa *re-render* React, 5 animasi mikro berbasis fisika, serta pengaturan **API Key (BYOK)** yang menyatu tenang.
+Dokumen ini merinci spesifikasi antarmuka **Swiss Minimalist Infinite Canvas**, arsitektur kerja **8 Komponen + 2 Mode Kerja + 1 Smart Inspector**, mekanika *viewport pan & zoom* ($0.35\times\text{--}2.2\times$) dengan *grid snapping* $20\text{ px}$, *pipeline* performa real-time tanpa *re-render* React, 5 animasi mikro berbasis fisika, serta pengaturan **API Key (BYOK)** yang menyatu tenang.
 
 ---
 
@@ -54,11 +54,11 @@ Aplikasi dibangun dari **5 komponen UI utama** tanpa laci samping berlapis-lapis
 
 1. **Top Command Bar (`height: 44px` — `TopBar.tsx`):**
    * **Kiri:** Identitas **REACTORBENCH** dan pemilih **2 Mode Kerja** (**`01 WORKBENCH`** | **`02 IMPACT & MAP`**).
-   * **Tengah:** Pemilih cepat **PRESET** (`MODERN PWR`, `LEGACY RBMK`, `OPEN-LOOP FAULT`, `BLANK CANVAS`) serta indikator status siklus real-time (`60 FPS · LOOP CLOSED` atau `LOOP OPEN`).
+   * **Tengah:** Pemilih cepat **PRESET** (`MODERN PWR`, `LEGACY RBMK`, `OPEN-LOOP FAULT`, `BLANK CANVAS`) serta indikator status siklus real-time (`LOOP CLOSED` atau `LOOP OPEN`).
    * **Kanan:** Tombol **`PAUSE/RUN`**, **`SCRAM`** (merah tegas), **`SHARE`** (menyalin tautan `#cfg=...`), **`API KEY`** (pengaturan BYOK yang tenang), dan **`[|]`** (buka/tutup *Smart Inspector*).
 2. **Center Interactive Workspace (`flex-1`):**
    * **Pada Mode `01 WORKBENCH` (`InfiniteCanvas.tsx` + `ComponentDock.tsx`):**
-     * Kanvas *infinite* layar penuh dengan **Floating Component Dock** (`width: 180px`) melayang di pojok kiri atas berisi **5 Blok Komponen Inti** (`01 REACTOR CORE`, `02 CONTROL RODS`, `03 COOLANT PUMP`, `04 HEAT SINK`, `05 POWER GRID`).
+     * Kanvas *infinite* layar penuh dengan **Floating Component Dock** (`width: 180px`) melayang di pojok kiri atas berisi **8 Komponen Inti** (`01 REACTOR CORE`, `02 CONTROL RODS`, `03 COOLANT PUMP`, `04 HEAT SINK`, `05 POWER GRID`, `06 TURBINE GENERATOR`, `07 CONDENSER`, `08 FEEDWATER PUMP`). Setiap jenis komponen bisa diletakkan berkali-kali; topologi dievaluasi atas instans, bukan atas jenis.
      * Penyambungan *port-to-port* menggunakan jalur ortogonal bersih: klik port keluaran (oranye) lalu klik port masukan (biru) untuk menyambungkan pipa/sinyal, atau klik jalur pipa untuk memutusnya.
      * Bilah mikro telemetri di pojok kiri bawah menampilkan `ARCH`, status `SCRAM`, dan persentase `VOID`.
    * **Pada Mode `02 IMPACT & MAP` (`ImpactMapView.tsx`):**
@@ -67,26 +67,26 @@ Aplikasi dibangun dari **5 komponen UI utama** tanpa laci samping berlapis-lapis
    * Panel inspektor terpadu di sisi kanan dengan 2 sub-tab (`TELEMETRY & CONTROL` | `VERIFY & MATH`):
      * **Kotak Kontrol Kontekstual:** Muncul otomatis saat salah satu blok di kanvas diklik (menampilkan sakelar *Modern PWR vs Legacy RBMK*, *slider* posisi *Control Rods* + tombol *Auto-Stabilize*, atau *slider* kecepatan *Coolant Pump* + tombol *Inject Pump Failure*).
      * **4 Sel Telemetri Tabular:** `THERMAL POWER` ($\text{MW}$), `NET ELECTRIC` ($\text{MWe}$), `FUEL TEMP` ($T_f$), dan `REACTIVITY` ($\rho$).
-     * **60 Hz Oscilloscope (`ScopeCanvas.tsx`):** Grafik garis bergulir 4 kanal ($T_f$, $\text{MW}_{\text{th}}$, $T_c$, $\rho$) di atas kanvas gelap.
+     * **Oscilloscope (`ScopeCanvas.tsx`):** Grafik garis bergulir 4 kanal ($T_f$, $\text{MW}_{\text{th}}$, $T_c$, $\rho$) di atas kanvas gelap.
      * **Neural Threshold Margin:** Indikator hitung mundur ambang kerusakan inti (`MARGIN > 60.0s` atau `THRESHOLD IN X.Xs`) beserta skor kepercayaan `OOD CONF`.
      * **Grounded Safety Analyst:** Kotak diagnostik ringkas dengan satu tombol **`Analyze`** dan kolom tanya-jawab singkat berbasis data telemetri aktif.
 
 ---
 
-## 4. Arsitektur Performa 60 FPS (Decoupled Render Loop)
+## 4. Arsitektur Performa (Decoupled Render Loop)
 
-Untuk menjaga *frame rate* stabil pada $60\text{ FPS}$ saat puluhan sub-langkah fisika berjalan bersamaan dengan manipulasi kanvas *infinite*:
+Untuk menjaga *frame rate* stabil saat puluhan sub-langkah fisika berjalan bersamaan dengan manipulasi kanvas *infinite*:
 
 ```text
-[requestAnimationFrame @ 60 FPS]
+[requestAnimationFrame, laju simulasi 60 Hz]
        │
        ├──► 1. Physics & Neural Step (Mutable Singleton Ref)
-       │       • Mengevaluasi status topologi 5-blok (Closed vs Open Thermal Loop)
+       │       • Mengevaluasi status topologi 8 komponen (Closed vs Open Thermal Loop)
        │       • Menjalankan 32 sub-step RK4 (dt = 0.5 ms) -> ~0.3 ms
        │       • Menjalankan inferensi MLP Neural Predictor -> ~0.8 ms
        │       • Menulis sampel baru ke Float32Array Ring Buffer (180 titik)
        │
-       ├──► 2. Direct Canvas & SVG DOM Mutation (60 FPS Tanpa React Re-render)
+       ├──► 2. Direct Canvas & SVG DOM Mutation (Tanpa React Re-render)
        │       • Menggambar ulang <canvas> Oscilloscope di Smart Inspector
        │       • Memutasi atribut SVG langsung via ref (warna suhu teras,
        │         stroke-dashoffset aliran pipa, dan partikel gelembung uap)
@@ -114,27 +114,30 @@ Untuk menjaga *frame rate* stabil pada $60\text{ FPS}$ saat puluhan sub-langkah 
 ```text
 src/
 ├── engine/
-│   ├── topologyEvaluator.ts     # Validasi sirkuit tertutup & koneksi 5-blok
+│   ├── topologyEvaluator.ts     # Validasi sirkuit tertutup & koneksi 8 komponen
 │   ├── rk4Solver.ts             # Solver Point Kinetics & keseimbangan termal
 │   ├── gaussianPlume.ts         # Perhitungan dispersi Briggs & dosis IAEA
 │   ├── neuralPredictor.ts       # Inferensi MLP (< 80 KB weights) & skor OOD
-│   └── geminiAdapter.ts         # Fetch adapter (Zero-Key Demo / Gemini BYOK)
+│   └── safetyAnalyst.ts         # Prompt grounding + brief deterministik offline
 ├── data/                        # Dikelola juga oleh Agent-Agnostic Local MCP
 │   ├── reactorPresets.json      # Konstanta PWR/SMR, Legacy RBMK, & preset graf
 │   └── modelWeights.json        # Bobot jaringan saraf terlatih
+├── services/
+│   └── aiAdapter.ts             # Fetch adapter (Zero-Key Demo / Gemini / Groq BYOK)
 ├── store/
-│   ├── physicsBuffer.ts         # Mutable Float32Array ring buffers untuk 60 FPS
-│   └── useAppStore.ts           # Zustand store untuk viewport, graph, & BYOK
+│   ├── physicsBuffer.ts         # Mutable Float32Array ring buffers
+│   └── useAppStore.ts           # Store tulis-tangan: viewport, graph, & state solver
 ├── components/
 │   ├── layout/
-│   │   ├── TopBar.tsx           # Mode switcher, Preset, Loop Pill, SCRAM, Share, API Key
-│   │   └── ByokModal.tsx        # Pengaturan Zero-Key Demo / Gemini BYOK sessionStorage
+│   │   ├── TopBar.tsx           # Mode switcher, Preset, Loop Pill, SCRAM, Share, API Key, MCP
+│   │   ├── ByokModal.tsx        # Pengaturan Zero-Key Demo / Gemini / Groq BYOK sessionStorage
+│   │   └── McpGuideModal.tsx    # Tutorial menyambungkan MCP lokal
 │   ├── workbench/
 │   │   ├── InfiniteCanvas.tsx   # SVG pan/zoom viewport, 20px snap, & port wiring
-│   │   └── ComponentDock.tsx    # Floating 5-block component palette
+│   │   └── ComponentDock.tsx    # Floating 8-component palette
 │   ├── inspector/
 │   │   ├── SmartInspector.tsx   # Kontrol kontekstual, Analyst, & tab Verify/Math
-│   │   └── ScopeCanvas.tsx      # Grafik osiloskop 4-kanal 60 FPS
+│   │   └── ScopeCanvas.tsx      # Grafik osiloskop 4-kanal
 │   └── impact/
 │       └── ImpactMapView.tsx    # Peta Gaussian Plume, Dose Inspector, & IPCC Ledger
 └── utils/
@@ -144,8 +147,10 @@ src/
 ### 6.2. Pengaturan API Key (BYOK) yang Tenang & Aman
 Tombol **`API KEY`** di bilah atas membuka modal teknis minimalis tanpa *branding* berlebihan:
 * **`ZERO-KEY DEMO` (*Default*):** Menggunakan diagnostik telemetri deterministik terkalibrasi sehingga juri dan pengunjung langsung dapat menguji fitur analisis tanpa konfigurasi apa pun.
-* **`GEMINI API (BYOK)`:** Menyediakan kolom input kunci Google Gemini (`AIzaSy...`) dan pilihan model (`gemini-2.5-flash` atau `gemini-2.5-pro`).
-* **Isolasi Keamanan Kredensial:** Kunci pengguna disimpan eksklusif di `sessionStorage` browser (otomatis terhapus saat tab ditutup), dikirim langsung ke `https://generativelanguage.googleapis.com` melalui `fetch` native, dan dilengkapi tombol **`CLEAR`** untuk menghapus kunci seketika.
+* **`GEMINI API (BYOK)`:** Menyediakan kolom input kunci Google Gemini (`AIzaSy...`) dan pilihan model (`gemini-3.6-flash`, `gemini-3-flash-preview`, `gemini-3.5-flash-lite`). Tombol **`LOAD AVAILABLE MODELS`** memuat daftar model yang benar-benar tersedia untuk kunci tersebut.
+* **`GROQ API (BYOK)`:** Bentuk yang sama untuk Groq (`gsk_...`), memakai daftar model live dari `api.groq.com`.
+* **Isolasi Keamanan Kredensial:** Kunci pengguna disimpan eksklusif di `sessionStorage` browser (otomatis terhapus saat tab ditutup), dikirim langsung ke `https://generativelanguage.googleapis.com` atau `https://api.groq.com` melalui `fetch` native, dan dilengkapi tombol **`CLEAR`** untuk menghapus kunci seketika.
+* **Fallback yang jujur:** Saat provider gagal, aplikasi menampilkan *offline brief* deterministik beserta alasan yang bisa ditindaklanjuti (kunci ditolak, kuota habis, model tidak ditemukan, jaringan tidak terjangkau), bukan menyamar sebagai jawaban AI.
 
 ---
 
@@ -197,3 +202,28 @@ Bagian ini menggantikan baris "Mikro-animasi berbasis data (§5)" dan "Mode `02 
 * **Laju rilis adalah input pengguna** (default 1.0e17 Bq pada 30 m, angin 5 m/s dari barat, kelas D), bukan turunan dari state reaktor. Proyek tidak punya inventaris inti atau fraksi rilis terkalibrasi, jadi menurunkan rilis dari Mode 01 berarti mengarang fisika lalu mempresentasikannya sebagai hasil model.
 * **Konversi dosis tetap model cloud-shine gamma eksternal**: inhalasi dan deposisi tidak dimodelkan, dan peta adalah diagram survei skematis, bukan peta geografis.
 * **Modul baru:** `src/engine/plumeField.ts` (field dosis, puncak, dosis titik, murni tanpa DOM) dan `src/components/workbench/thermalScale.ts` (ramp termal, ambang pipa, ambang void). `src/engine/gaussianPlume.ts`, solver, dan surrogate tidak berubah.
+
+---
+
+## 9. Catatan Deviasi Implementasi (Milestone Hari 13, 8 Des 2026)
+
+Bagian ini mencatat perubahan yang terjadi setelah PR #6 dan #7 (redesign workbench, 8 komponen) dan setelah perbaikan adapter AI. Deviasi terjadi pada titik berikut dan **hanya** pada titik berikut.
+
+| Poin dalam dokumen ini | Implementasi Hari 13 | Alasan |
+| :--- | :--- | :--- |
+| Lima blok inti (§3, §6.1) | **Delapan komponen** (`reactor-core`, `control-rods`, `coolant-pump`, `heat-sink`, `power-grid`, `turbine-generator`, `condenser`, `feedwater-pump`), dan **setiap jenis boleh diletakkan berkali-kali** | PR #6 menaikkan skema P&ID ke delapan jenis. Duplikasi instans adalah kebutuhan nyata: satu pompa kedua bukan kasus khusus, dan topologi dievaluasi atas instans, bukan atas jenis. |
+| Blok sebagai entitas unik per jenis (§3) | **Instans dengan id unik**; `placeBlock` selalu membuat instans baru, id dijamin unik (counter monoton + pemeriksaan bentrok), dan drop di sel yang terisi digeser satu lebar blok (120 px) ke samping | Sebelum ini, `placeBlock` memindahkan blok yang jenisnya sama, sehingga pengguna tidak pernah bisa punya dua pompa atau dua heat sink. |
+| Deteksi loop tertutup atas jenis blok (§4) | **Deteksi atas instans**: siklus dianggap tertutup hanya bila core, sink, dan pump yang **instansnya sama** saling tersambung; `coolantCycle` berisi id instans yang benar-benar membentuk siklus | Memakai `find` per jenis hanya melihat instans pertama, sehingga instans kedua selalu diabaikan dan siklus campuran instans bisa salah dilaporkan tertutup. |
+| Blok datar tanpa warna per jenis (§1, §5) | **Kartu instrumental datar** (batas *hairline*, isi `--bg-elevated`, radius 4 px, tanpa bayangan atau gradien) dengan **garis aksen 2 px** di tepi atas, satu warna per jenis lewat token `--kind-*`; label tetap menyebut jenis komponen | Semua komponen sebelumnya tampak sama dan tidak terbaca sebagai bagian dari sistem. Warna tidak pernah menjadi satu-satunya pembawa makna karena label tetap ada. |
+| Glow `feGaussianBlur` pada `ReactorVesselSvg` (§5) | **Dihapus**, bersama seluruh `id` elemen SVG | Glow bukan bahasa visual Swiss. `id` elemen SVG jadi tidak valid begitu blok duplikat boleh ada di kanvas, karena id DOM ganda merusak referensi. |
+| Readout `60 FPS` di bilah atas (§3, §4) | **Dihapus** dari bilah atas, dari snapshot store (`fps`), dan dari CSS (`.fps-readout`) | Angka FPS adalah klaim tentang layar, bukan data fisika. Loop simulasi tidak berubah: tetap *fixed-step* 32 sub-step RK4 per frame dengan pacing 60 Hz. |
+| Adapter Gemini memakai `gemini-2.5-flash` / `gemini-2.5-pro` (§6.2) | **`gemini-3.6-flash`** (default), `gemini-3-flash-preview`, `gemini-3.5-flash-lite`, plus **pemuatan daftar model live** dari provider dan **kandidat berurutan** di proxy maupun BYOK langsung | Id `2.5` sudah tidak ada di katalog Gemini (Desember 2026), sehingga BYOK yang benar selalu berakhir pada HTTP 404 dan *offline brief*. Katalog model berubah cepat, jadi daftar live provider yang dipakai sebagai sumber kebenaran, bukan daftar statis. |
+| Fallback luring diam-diam (§6.2) | **Alasan yang bisa ditindaklanjuti**: 404 menyebut model yang gagal dan cara memperbaikinya; 401/403 = kunci ditolak; 429 = kuota habis; jaringan/timeout = tidak terjangkau. Label *offline brief* tetap dipertahankan. Hanya 404 yang mencoba model berikutnya; error lain berhenti langsung | Offline fallback yang jujur lebih berguna daripada yang kelihatan berhasil. |
+| Prompt Safety Analyst (§6.2) | **Prompt grounded** di `src/engine/safetyAnalyst.ts`: hanya mengutip angka dari JSON telemetri, status solver RK4 tetap otoritatif, batasan *cloud-shine* gamma eksternal dinyatakan eksplisit, state nominal tidak boleh dialih menjadi narrative darurat, tiap field maksimal 3 kalimat | Model yang tidak diberi aturan akan mengarang kondisi darurat dan membandingkan angka yang tidak ada di payload. |
+| Belum ada panduan MCP di website (§3) | **Modal `MCP`** (`McpGuideModal.tsx`): tiga langkah (build, arahkan klien, mode URL loopback), daftar klien yang didukung, resource dan tool yang diekspos, tombol salin per perintah, `role="dialog"`, Esc menutup, fokus terjebak di dalam dialog | Halaman web tidak bisa menjalankan MCP server lokal, jadi tanpa panduan pengguna tidak tahu cara menyambungkannya. Menambah tutorial ini menjawab permintaan eksplisit pemilik. |
+
+### 9.1. Batas yang perlu diketahui pembaca
+
+* Pemuatan daftar model live (**`LOAD AVAILABLE MODELS`**) memanggil provider langsung dari browser dengan kunci pengguna. Gemini dan Groq sama-sama mengizinkan pemanggilan browser, tetapi kebijakan CORS atau pembatasan kunci bisa berubah; bila gagal, daftar statis tetap bisa dipakai.
+* Pengujian model di repo memakai *mock fetch*. Bukti bahwa sebuah id model benar-benar hidup pada kunci tertentu tetap perlu diperoleh dari daftar live provider itu sendiri.
+* Palet per jenis menambah delapan token CSS tanpa menambah satu byte pun dependensi runtime. Bundle tetap di bawah anggaran 250 KB gzipped.

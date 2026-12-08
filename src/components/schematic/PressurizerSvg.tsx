@@ -11,7 +11,7 @@ export function PressurizerSvg({
 }: PressurizerSvgProps): JSX.Element {
   const norm = Math.max(0, Math.min(1, (pressure - 80) / 100));
   const waterY = 74 - norm * 28;
-  const heaterColor = heaterActive ? '#F16D34' : '#64748B';
+  const heaterColor = heaterActive ? 'var(--accent-tactical)' : 'var(--kind-inactive)';
 
   return (
     <svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true">
@@ -21,7 +21,7 @@ export function PressurizerSvg({
         y1={102}
         x2={60}
         y2={112}
-        stroke="#F16D34"
+        stroke="var(--kind-control-rods)"
         strokeWidth={1.75}
         strokeLinecap="round"
       />
@@ -33,9 +33,9 @@ export function PressurizerSvg({
         width={36}
         height={84}
         rx={18}
-        fill="#38BDF8"
+        fill="var(--kind-control-rods)"
         fillOpacity={0.12}
-        stroke="#38BDF8"
+        stroke="var(--kind-control-rods)"
         strokeWidth={1.75}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -45,7 +45,7 @@ export function PressurizerSvg({
       <path
         d={`M43 ${waterY} Q51 ${waterY - 3} 60 ${waterY} T77 ${waterY}`}
         fill="none"
-        stroke="#22D3EE"
+        stroke="var(--kind-control-rods)"
         strokeWidth={1.5}
         strokeLinecap="round"
       />

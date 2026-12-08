@@ -23,6 +23,18 @@
   --medium-steam: #FBBF24;
   --medium-control: #A78BFA;
 
+  /* Per-component-kind accent colours (Swiss instrument look). Each kind
+     gets its own colour for the block's top accent rule and SVG outline. */
+  --kind-reactor-core: #F16D34;
+  --kind-control-rods: #A78BFA;
+  --kind-coolant-pump: #38BDF8;
+  --kind-heat-sink: #34D399;
+  --kind-power-grid: #FACC15;
+  --kind-turbine-generator: #22D3EE;
+  --kind-condenser: #60A5FA;
+  --kind-feedwater-pump: #2DD4BF;
+  --kind-inactive: #64748B;
+
   /* Layout constants. */
   --top-bar-height: 44px;
   --inspector-width: 320px;
@@ -275,13 +287,6 @@ body,
 
 .button--caution:hover:not(:disabled) {
   background: #d97706;
-}
-
-.fps-readout {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-steel);
 }
 
 /* Canvas area ---------------------------------------------------------- */
@@ -1176,6 +1181,21 @@ canvas.scope-canvas {
   color: var(--text-steel);
 }
 
+.modal-field-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.modal-field-row__select {
+  flex: 1;
+}
+
+.modal-field__error {
+  font-size: 11px;
+  color: var(--status-caution);
+}
+
 .modal-card__note {
   margin: 0;
   font-size: 11px;
@@ -1510,6 +1530,40 @@ canvas.scope-canvas {
 .pid-node {
   cursor: pointer;
   user-select: none;
+}
+
+/* Flat Swiss instrument card: hairline frame, elevated fill, small radius,
+   no shadow, no gradient, kind-colour top rule so each type reads at a glance. */
+.pid-node__card {
+  fill: var(--bg-elevated);
+  stroke: var(--border-hairline);
+  stroke-width: var(--hairline);
+  stroke-linejoin: round;
+}
+
+.pid-node--reactor-core .pid-node__accent {
+  fill: var(--kind-reactor-core);
+}
+.pid-node--control-rods .pid-node__accent {
+  fill: var(--kind-control-rods);
+}
+.pid-node--coolant-pump .pid-node__accent {
+  fill: var(--kind-coolant-pump);
+}
+.pid-node--heat-sink .pid-node__accent {
+  fill: var(--kind-heat-sink);
+}
+.pid-node--power-grid .pid-node__accent {
+  fill: var(--kind-power-grid);
+}
+.pid-node--turbine-generator .pid-node__accent {
+  fill: var(--kind-turbine-generator);
+}
+.pid-node--condenser .pid-node__accent {
+  fill: var(--kind-condenser);
+}
+.pid-node--feedwater-pump .pid-node__accent {
+  fill: var(--kind-feedwater-pump);
 }
 
 .pid-node__label {

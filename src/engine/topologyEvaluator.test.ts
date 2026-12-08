@@ -166,3 +166,70 @@ describe('solver input mapping', () => {
     expect(solverControls(topology, { ...user, scram: true }).scram).toBe(true);
   });
 });
+
+describe('multiple instances', () => {
+  const core1: PlacedBlock = { id: 'core-1', kind: 'reactor-core', x: 0, y: 0 };
+  const core2: PlacedBlock = { id: 'core-2', kind: 'reactor-core', x: 500, y: 0 };
+  const sink1: PlacedBlock = { id: 'sink-1', kind: 'heat-sink', x: 300, y: 0 };
+  const sink2: PlacedBlock = { id: 'sink-2', kind: 'heat-sink', x: 800, y: 0 };
+  const pump1: PlacedBlock = { id: 'pump-1', kind: 'coolant-pump', x: 300, y: 200 };
+  const pump2: PlacedBlock = { id: 'pump-2', kind: 'coolant-pump', x: 800, y: 200 };
+  const rods1: PlacedBlock = { id: 'rods-1', kind: 'control-rods', x: 0, y: 200 };
+  const rods2: PlacedBlock = { id: 'rods-2', kind: 'control-rods', x: 500, y: 200 };
+  const grid1: PlacedBlock = { id: 'grid-1', kind: 'power-grid', x: 600, y: 0 };
+  const grid2: PlacedBlock = { id: 'grid-2', kind: 'power-grid', x: 1000, y: 0 };
+
+  it('detects a closed coolant loop built from the second instance of each kind', () => {
+    const multiPlaced = [core1, core2, sink1, sink2, pump1, pump2, rods1, rods2, grid1, grid2];
+    const multiConnections: Connection[] = [
+      { from: ref(core2.id, 'coolant-out'), to: ref(sink2.id, 'hot-in') },
+      { from: ref(sink2.id, 'cold-out'), to: ref(pump2.id, 'suction') },
+      { from: ref(pump2.id, 'discharge'), to: ref(core2.id, 'coolant-in') },
+    ];
+    const topology = evaluateTopology(multiPlaced, multiConnections);
+    expect(topology.closedCoolantLoop).toBe(true);
+    expect(topology.coolantCycle).toEqual([core2.id, sink2.id, pump2.id]);
+    expect(topology.basePumpFlowMultiplier).toBe(1);
+  });
+
+  it('does not report a mixed-instance loop as a closed cycle', () => {
+    // Mix core1 -> sink2 -> pump2 -> core2 (pump connects to different core - not a cycle)
+    const multiPlaced = [core1, core2, sink1, sink2, pump1, pump2];
+    const mixedConnections: Connection[] = [
+      { from: ref(core1.id, 'coolant-out'), to: ref(sink2.id, 'hot-in') },
+      { from: ref(sink2.id, 'cold-out'), to: ref(pump2.id, 'suction') },
+      // Pump2's discharge goes to core2, not back to core1 - this breaks the cycle
+      { from: ref(pump2.id, 'discharge'), to: ref(core2.id, 'coolant-in') },
+    ];
+    const topology = evaluateTopology(multiPlaced, mixedConnections);
+    expect(topology.closedCoolantLoop).toBe(false);
+    expect(topology.coolantCycle).toEqual([]);
+  });
+
+  it('reports gridConnected true when any core is wired to any power grid', () => {
+    const multiPlaced = [core1, rods1, pump1, sink1, grid1, grid2];
+    const multiConnections: Connection[] = [
+      { from: ref(core1.id, 'steam-out'), to: ref(grid2.id, 'steam-in') },
+      { from: ref(core1.id, 'coolant-out'), to: ref(sink1.id, 'hot-in') },
+      { from: ref(sink1.id, 'cold-out'), to: ref(pump1.id, 'suction') },
+      { from: ref(pump1.id, 'discharge'), to: ref(core1.id, 'coolant-in') },
+    ];
+    const topology = evaluateTopology(multiPlaced, multiConnections);
+    expect(topology.closedCoolantLoop).toBe(true);
+    expect(topology.gridConnected).toBe(true);
+  });
+
+  it('reports rodControlConnected true when any control rods are wired to any core', () => {
+    const multiPlaced = [core1, core2, rods1, rods2, pump1, sink1];
+    const multiConnections: Connection[] = [
+      { from: ref(rods2.id, 'rod-drive'), to: ref(core2.id, 'rod-drive') },
+      { from: ref(core2.id, 'coolant-out'), to: ref(sink1.id, 'hot-in') },
+      { from: ref(sink1.id, 'cold-out'), to: ref(pump1.id, 'suction') },
+      { from: ref(pump1.id, 'discharge'), to: ref(core2.id, 'coolant-in') },
+    ];
+    const topology = evaluateTopology(multiPlaced, multiConnections);
+    expect(topology.closedCoolantLoop).toBe(true);
+    expect(topology.coolantCycle).toEqual([core2.id, sink1.id, pump1.id]);
+    expect(topology.rodControlConnected).toBe(true);
+  });
+});

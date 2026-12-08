@@ -10,6 +10,8 @@ import {
   analyzeTelemetry,
   clearAiConfig,
   getAiConfig,
+  listGeminiModels as fetchListGeminiModels,
+  listGroqModels as fetchListGroqModels,
   saveAiConfig,
   type StorageLike,
 } from './aiAdapter';
@@ -145,7 +147,7 @@ describe('analyzeTelemetry resilience', () => {
 
     expect(calledUrl).toContain('generativelanguage.googleapis.com');
     expect(brief.source).toBe('gemini-byok');
-    expect(brief.modelLabel).toBe('gemini-2.5-flash');
+    expect(brief.modelLabel).toBe('gemini-3.6-flash');
     expect(brief.incidentDiagnosis).toBe('Telemetry indicates stable operation.');
   });
 
@@ -206,5 +208,161 @@ describe('analyzeTelemetry resilience', () => {
       fetchImpl: failingFetch,
     });
     expect(offlineBrief.source).toBe('offline-fallback');
+  });
+
+  it('provides actionable 404 reason with model name', async () => {
+    const payload = makePayload();
+    const mockFetch: typeof fetch = async () => new Response('not found', { status: 404 });
+    const brief = await analyzeTelemetry({
+      payload,
+      activeMissionId: null,
+      config: { ...DEFAULT_AI_CONFIG, mode: 'gemini-byok', geminiKey: 'test-gemini-key', geminiModel: 'gemini-3.6-flash' },
+      fetchImpl: mockFetch,
+    });
+    expect(brief.source).toBe('offline-fallback');
+    expect(brief.fallbackReason).toContain('gemini-3.6-flash');
+    expect(brief.fallbackReason).toContain('not found');
+    expect(brief.fallbackReason).toContain('Open API KEY');
+  });
+
+  it('tries the next Gemini model after a 404 and reports the model that worked', async () => {
+    const payload = makePayload();
+    const tried: string[] = [];
+    const mockFetch: typeof fetch = async (url) => {
+      const model = decodeURIComponent(String(url).split('/models/')[1]?.split(':')[0] ?? '');
+      tried.push(model);
+      if (tried.length === 1) return new Response('not found', { status: 404 });
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: VALID_JSON_BRIEF }] } }],
+        }),
+        { status: 200 },
+      );
+    };
+
+    const brief = await analyzeTelemetry({
+      payload,
+      activeMissionId: null,
+      config: {
+        ...DEFAULT_AI_CONFIG,
+        mode: 'gemini-byok',
+        geminiKey: 'test-gemini-key',
+        geminiModel: 'gemini-retired-id',
+      },
+      fetchImpl: mockFetch,
+    });
+
+    expect(tried).toEqual(['gemini-retired-id', 'gemini-3.6-flash']);
+    expect(brief.source).toBe('gemini-byok');
+    expect(brief.modelLabel).toBe('gemini-3.6-flash');
+  });
+
+  it('stops at the first non-404 error instead of burning every model id', async () => {
+    const payload = makePayload();
+    let calls = 0;
+    const mockFetch: typeof fetch = async () => {
+      calls += 1;
+      return new Response('unauthorized', { status: 401 });
+    };
+
+    const brief = await analyzeTelemetry({
+      payload,
+      activeMissionId: null,
+      config: { ...DEFAULT_AI_CONFIG, mode: 'gemini-byok', geminiKey: 'bad-key' },
+      fetchImpl: mockFetch,
+    });
+
+    expect(calls).toBe(1);
+    expect(brief.source).toBe('offline-fallback');
+    expect(brief.fallbackReason).toContain('401');
+  });
+});
+
+describe('live model discovery', () => {
+  it('returns Gemini model IDs from the live API', async () => {
+    const mockFetch: typeof fetch = async (url) => {
+      if (String(url).includes('generativelanguage.googleapis.com')) {
+        return new Response(
+          JSON.stringify({
+            models: [
+              {
+                name: 'models/gemini-3.6-flash',
+                displayName: 'Gemini 3.6 Flash',
+                supportedGenerationMethods: ['generateContent'],
+              },
+              {
+                name: 'models/gemini-3-flash-preview',
+                displayName: 'Gemini 3 Flash Preview',
+                supportedGenerationMethods: ['generateContent'],
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('not found', { status: 404 });
+    };
+    const models = await fetchListGeminiModels('test-key', mockFetch);
+    expect(models).toContain('gemini-3.6-flash');
+    expect(models).toContain('gemini-3-flash-preview');
+  });
+
+  it('returns empty array on Gemini API error', async () => {
+    const mockFetch: typeof fetch = async () => new Response('error', { status: 401 });
+    const models = await fetchListGeminiModels('test-key', mockFetch);
+    expect(models).toEqual([]);
+  });
+
+  it('returns empty array on network error for Gemini', async () => {
+    const mockFetch: typeof fetch = async () => { throw new Error('network down'); };
+    const models = await fetchListGeminiModels('test-key', mockFetch);
+    expect(models).toEqual([]);
+  });
+
+  it('returns Groq model IDs from the live API', async () => {
+    const mockFetch: typeof fetch = async (url) => {
+      if (String(url).includes('api.groq.com')) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              { id: 'openai/gpt-oss-20b', object: 'model' },
+              { id: 'llama-3.3-70b-versatile', object: 'model' },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('not found', { status: 404 });
+    };
+    const models = await fetchListGroqModels('test-key', mockFetch);
+    expect(models).toContain('openai/gpt-oss-20b');
+    expect(models).toContain('llama-3.3-70b-versatile');
+  });
+
+  it('returns empty array on Groq API error', async () => {
+    const mockFetch: typeof fetch = async () => new Response('error', { status: 401 });
+    const models = await fetchListGroqModels('test-key', mockFetch);
+    expect(models).toEqual([]);
+  });
+
+  it('filters Gemini models by generateContent support', async () => {
+    const mockFetch: typeof fetch = async () =>
+      new Response(
+        JSON.stringify({
+          models: [
+            {
+              name: 'models/gemini-3.6-flash',
+              supportedGenerationMethods: ['generateContent'],
+            },
+            {
+              name: 'models/gemini-tts',
+              supportedGenerationMethods: ['generateContent', 'streamGenerateContent'],
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    const models = await fetchListGeminiModels('test-key', mockFetch);
+    expect(models).toContain('gemini-3.6-flash');
   });
 });

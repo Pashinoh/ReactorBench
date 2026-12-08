@@ -43,7 +43,7 @@ export function PwrPidSchematic({ snapshot }: PwrPidSchematicProps): JSX.Element
       <path
         d="M 166 162 H 374"
         fill="none"
-        stroke="#F16D34"
+        stroke="var(--kind-reactor-core)"
         strokeWidth={2}
         className={pumpActive ? 'schematic-pipe-flow' : undefined}
       />
@@ -51,21 +51,21 @@ export function PwrPidSchematic({ snapshot }: PwrPidSchematicProps): JSX.Element
       <path
         d="M 240 162 V 112"
         fill="none"
-        stroke="#F16D34"
+        stroke="var(--kind-reactor-core)"
         strokeWidth={2}
       />
       {/* Primary return: SteamGenerator -> PrimaryPump -> ReactorVessel */}
       <path
         d="M 380 220 V 330 H 294"
         fill="none"
-        stroke="#38BDF8"
+        stroke="var(--medium-coolant)"
         strokeWidth={2}
         className={pumpActive ? 'schematic-pipe-flow' : undefined}
       />
       <path
         d="M 194 330 H 120 V 210"
         fill="none"
-        stroke="#38BDF8"
+        stroke="var(--medium-coolant)"
         strokeWidth={2}
         className={pumpActive ? 'schematic-pipe-flow' : undefined}
       />
@@ -75,7 +75,7 @@ export function PwrPidSchematic({ snapshot }: PwrPidSchematicProps): JSX.Element
       <path
         d="M 420 112 V 80 H 560 V 156 H 576"
         fill="none"
-        stroke="#22D3EE"
+        stroke="var(--kind-turbine-generator)"
         strokeWidth={2}
         className={turbineSpinning ? 'schematic-pipe-flow' : undefined}
       />
@@ -83,7 +83,7 @@ export function PwrPidSchematic({ snapshot }: PwrPidSchematicProps): JSX.Element
       <path
         d="M 620 200 V 280"
         fill="none"
-        stroke="#22D3EE"
+        stroke="var(--kind-turbine-generator)"
         strokeWidth={2}
         className={turbineSpinning ? 'schematic-pipe-flow' : undefined}
       />
@@ -91,14 +91,14 @@ export function PwrPidSchematic({ snapshot }: PwrPidSchematicProps): JSX.Element
       <path
         d="M 576 330 H 534"
         fill="none"
-        stroke="#22D3EE"
+        stroke="var(--kind-turbine-generator)"
         strokeWidth={2}
         className={pumpActive ? 'schematic-pipe-flow' : undefined}
       />
       <path
         d="M 446 330 H 420 V 220"
         fill="none"
-        stroke="#22D3EE"
+        stroke="var(--kind-turbine-generator)"
         strokeWidth={2}
         className={pumpActive ? 'schematic-pipe-flow' : undefined}
       />
@@ -106,7 +106,7 @@ export function PwrPidSchematic({ snapshot }: PwrPidSchematicProps): JSX.Element
       <path
         d="M 684 160 H 780"
         fill="none"
-        stroke={topology.gridConnected ? '#FACC15' : '#64748B'}
+        stroke={topology.gridConnected ? 'var(--kind-power-grid)' : 'var(--kind-inactive)'}
         strokeWidth={2}
         className={turbineSpinning ? 'schematic-pipe-flow' : undefined}
       />

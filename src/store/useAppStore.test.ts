@@ -120,3 +120,78 @@ describe('guided missions and safety payload', () => {
     expect(snap.telemetry.timeS).toBe(0);
   });
 });
+
+describe('block placement', () => {
+  beforeEach(() => {
+    appStore.resetLayout();
+  });
+
+  it('places a new block at the given coordinates', () => {
+    appStore.placeBlock('turbine-generator', 100, 100);
+    const snap = appStore.getSnapshot();
+    const tg = snap.placed.find((b) => b.kind === 'turbine-generator');
+    expect(tg).toBeDefined();
+    expect(tg!.x).toBe(100);
+    expect(tg!.y).toBe(100);
+  });
+
+  it('places multiple blocks of the same kind with different ids', () => {
+    appStore.placeBlock('reactor-core', 500, 500);
+    const afterFirst = appStore.getSnapshot();
+    const cores1 = afterFirst.placed.filter((b) => b.kind === 'reactor-core');
+    expect(cores1.length).toBe(2);
+    expect(cores1[0].id).not.toBe(cores1[1].id);
+
+    appStore.placeBlock('reactor-core', 600, 600);
+    const afterSecond = appStore.getSnapshot();
+    const cores2 = afterSecond.placed.filter((b) => b.kind === 'reactor-core');
+    expect(cores2.length).toBe(3);
+    expect(cores2[2].id).not.toMatch(/block-reactor-core-\d+/.source);
+  });
+
+  it('snaps positions to the 20px grid', () => {
+    appStore.placeBlock('turbine-generator', 123, 456);
+    const block = appStore.getSnapshot().placed.find((b) => b.kind === 'turbine-generator');
+    expect(block!.x).toBe(120);
+    expect(block!.y).toBe(460);
+  });
+
+  it('nudges new block when drop cell is occupied', () => {
+    // First remove the existing heat-sink to free up its cell
+    const heatSink = appStore.getSnapshot().placed.find((b) => b.kind === 'heat-sink');
+    appStore.removeBlock(heatSink!.id);
+
+    // Place another heat-sink at a different position - should work without nudge
+    appStore.placeBlock('heat-sink', 200, 200);
+    let blocks = appStore.getSnapshot().placed.filter((b) => b.kind === 'heat-sink');
+    expect(blocks.length).toBe(1);
+
+    // Now place another heat-sink at the same cell - should nudge
+    appStore.placeBlock('heat-sink', 200, 200);
+    blocks = appStore.getSnapshot().placed.filter((b) => b.kind === 'heat-sink');
+    expect(blocks.length).toBe(2);
+    expect(blocks[1].x).not.toBe(200);
+  });
+
+  it('moves a dropped block a full block width when its cell is taken', () => {
+    appStore.placeBlock('turbine-generator', 200, 200);
+    appStore.placeBlock('turbine-generator', 200, 200);
+    const blocks = appStore.getSnapshot().placed.filter((b) => b.kind === 'turbine-generator');
+    expect(blocks[1].x).toBe(320);
+    expect(blocks[1].y).toBe(200);
+  });
+
+  it('allows removal of individual block instances', () => {
+    appStore.placeBlock('reactor-core', 500, 500);
+    const before = appStore.getSnapshot().placed.filter((b) => b.kind === 'reactor-core');
+    expect(before.length).toBe(2);
+
+    const secondCore = before.find((b) => b.x === 500);
+    appStore.removeBlock(secondCore!.id);
+
+    const after = appStore.getSnapshot().placed.filter((b) => b.kind === 'reactor-core');
+    expect(after.length).toBe(1);
+    expect(after[0].id).toBe('block-reactor-core');
+    expect(after[0].x).toBe(180);
+  });
+});

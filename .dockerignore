@@ -1,0 +1,13 @@
+node_modules
+dist
+.git
+.github
+.codegraph
+openspec
+src-tauri
+ml-training/.dist
+mcp-server/.dist
+.env
+.env.*
+coverage
+*.log

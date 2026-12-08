@@ -58,7 +58,7 @@ Mode opsional **Streamable HTTP** menyajikan antarmuka yang sama di `127.0.0.1` 
 
 ### 2.1. Konfigurasi Keamanan Vercel (`vercel.json`)
 
-Letakkan `vercel.json` di akar proyek untuk mengunci *Content Security Policy* (CSP), mencegah XSS pada penyandian URL Hash (`/#cfg=...`), serta membatasi koneksi keluar hanya ke server peta dan **Google Gemini API**:
+`vercel.json` sudah ada di akar proyek dan mengunci *Content Security Policy* (CSP), mencegah XSS pada penyandian URL Hash (`/#cfg=...`), serta membatasi koneksi keluar hanya ke dua endpoint AI yang memang dipakai aplikasi:
 
 ```json
 {
@@ -71,7 +71,7 @@ Letakkan `vercel.json` di akar proyek untuk mengunci *Content Security Policy* (
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://demotiles.maplibre.org; connect-src 'self' https://generativelanguage.googleapis.com;"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://generativelanguage.googleapis.com https://api.groq.com;"
         }
       ]
     }
@@ -79,20 +79,20 @@ Letakkan `vercel.json` di akar proyek untuk mengunci *Content Security Policy* (
 }
 ```
 
+Kedua host AI **wajib** ada di `connect-src`: jalur BYOK Gemini memanggil `generativelanguage.googleapis.com` langsung dari browser, dan jalur BYOK Groq memanggil `api.groq.com`. Tanpa salah satunya, permintaan BYOK diblokir browser sebelum sampai ke server. Tidak ada host tile peta di CSP karena Mode 02 memakai grid survei skematis tanpa basemap.
+
 ### 2.2. Multi-Stage Dockerfile ($\approx 20\text{ MB}$ Final Image)
 
-Karena seluruh mesin simulasi dan inferensi neural berjalan di sisi klien, *self-hosting* mandiri hanya membutuhkan web server statis `nginx:alpine`:
+Karena seluruh mesin simulasi dan inferensi neural berjalan di sisi klien, *self-hosting* mandiri hanya membutuhkan web server statis `nginx:alpine`. File `Dockerfile` di akar repo sudah memakai Node 24 (Vite 8 dan Vitest 5 tidak mendukung Node 20), menjalankan `npm run test:run && npm run build` seperti CI, lalu menyalin `dist/` ke image `nginx:alpine`:
 
 ```dockerfile
-# Stage 1: Build Static Assets menggunakan npm
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 RUN npm run test:run && npm run build
 
-# Stage 2: Ultra-Lightweight Static Runtime
 FROM nginx:alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/dist /usr/share/nginx/html
@@ -100,7 +100,11 @@ EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
 ```
 
+File `.dockerignore` supaya `node_modules/`, `dist/`, `.git/`, `openspec/`, dan `src-tauri/target/` tidak ikut ter-copy ke context build.
+
 ### 2.3. Konfigurasi `nginx.conf` (Gzip, Cache & SPA Routing)
+
+File `nginx.conf` di akar repo:
 
 ```nginx
 server {
@@ -126,7 +130,7 @@ server {
 
 ### 2.4. Self-Host dengan Docker Compose
 
-Jalankan secara mandiri di VPS atau jaringan lokal kampus dengan perintah `docker compose up -d`:
+File `docker-compose.yml` di akar repo. Jalankan secara mandiri di VPS atau jaringan lokal kampus dengan perintah `docker compose up -d`:
 
 ```yaml
 services:
@@ -180,10 +184,10 @@ Setelah proses selesai, berkas siap distribusi tersedia di dalam `src-tauri/targ
 Agar juri hackathon dapat menguji fitur analisis **Gemini** tanpa harus mengisi API Key mereka sendiri (sekaligus tetap mendukung mode **Gemini BYOK** bagi pengguna yang ingin memakai kunci Google AI Studio pribadi):
 
 1. **Pre-Cached Gemini Responses:** Respons asli Gemini untuk skenario baku pada Misi 1–3 disimpan langsung sebagai JSON statis sehingga tampil dalam $0\text{ ms}$ tanpa memanggil API eksternal.
-2. **Stateless Vercel Edge Function ($\approx 35$ baris kode di `api/analyze.ts`):**
-   * Membatasi permintaan maksimal $15\text{ request/menit}$ per alamat IP dan menolak ukuran *body* $> 2\text{ KB}$.
+2. **Stateless Vercel Edge Function (`api/analyze.ts`):**
+   * Membatasi permintaan maksimal $15\text{ request/menit}$ per alamat IP dan menolak ukuran *body* $> 4\text{ KB}$.
    * Memvalidasi skema JSON telemetri agar tidak dapat disalahgunakan sebagai *proxy* obrolan bebas.
-   * Menyimpan `GEMINI_API_KEY` **hanya** di *Vercel Environment Variables* (tanpa prefix `VITE_`).
+   * Menyimpan `GEMINI_API_KEY` dan `GROQ_API_KEY` **hanya** di *Vercel Environment Variables* (tanpa prefix `VITE_`).
 
 ---
 

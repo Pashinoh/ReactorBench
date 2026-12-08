@@ -1,6 +1,6 @@
 # Pembaruan 2026-12-08 — Sprint Hari 13: Perbaikan AI Adapter, Duplikasi Komponen, Palet Swiss & Tutorial MCP
 
-**Status:** selesai dan terverifikasi · **Branch:** `main` · **OpenSpec change:** tidak ada (perbaikan & fitur kecil di atas milestone `day-7-8-impact-map-micro-animations` yang masih aktif).
+**Status:** selesai dan terverifikasi · **Branch:** `main` · **OpenSpec change:** change `day-7-8-impact-map-micro-animations` sudah diarsipkan (18/18 task selesai); delta spec-nya sudah disinkronkan ke `openspec/specs/`.
 
 ---
 
@@ -22,7 +22,7 @@ Empat keluhan pemilik ditangani sekaligus. Semuanya menyentuh lapisan yang berbe
 5. **Redesign visual Swiss + palet per jenis.** Tiap jenis komponen punya warna aksen sendiri (`--kind-reactor-core`, `--kind-control-rods`, `--kind-coolant-pump`, `--kind-heat-sink`, `--kind-power-grid`, `--kind-turbine-generator`, `--kind-condenser`, `--kind-feedwater-pump`) yang dipakai untuk garis aksen 2 px di tepi atas kartu dan outline SVG. Filter `feGaussianBlur` (glow) dihapus dari `ReactorVesselSvg`, dan semua `id` elemen SVG dihapus karena duplikasi blok membuat id DOM ganda tidak valid.
 6. **Label `60 FPS` dihapus.** Readout FPS di bilah atas, field `fps` di store snapshot, dan kelas `.fps-readout` di CSS dibuang. Loop simulasi tidak berubah: tetap *fixed-step* 32 sub-step RK4 per frame dengan pacing 60 Hz.
 7. **Tutorial MCP di dalam website.** Tombol **`MCP`** di bilah atas membuka modal berisi tiga langkah (build server, arahkan klien AI, mode URL loopback), daftar 11 klien yang didukung, resource dan tool yang diekspos, tombol salin per perintah, dan catatan bahwa kunci API di halaman ini tidak pernah dikirim ke MCP server.
-8. **Konsistensi dokumentasi.** README dan spesifikasi arsitektur sudah mencerminkan 8 komponen, instans duplikat, dan analisis AI yang *grounded*. Drift "lima blok" versus "8 blok" dan "60 FPS" versus "real-time" dibersihkan di README, `AGENTS.md`, `docs/frontend_60_fps_architecture_spec.md`, dan `docs/reactorbench_master_blueprint.md`.
+8. **Konsistensi dokumentasi.** README dan spesifikasi arsitektur sudah mencerminkan 8 komponen, instans duplikat, dan analisis AI yang *grounded*. Drift "lima blok" versus "8 blok" dan "60 FPS" versus "real-time" dibersihkan di README, `AGENTS.md`, `docs/frontend_60_fps_architecture_spec.md`, dan `docs/reactorbench_master_blueprint.md`. Requirement normative di `openspec/specs/` juga diselaraskan: `simulation-workbench` kini menyebut delapan komponen dan instans duplikat, dan requirement `Deterministic 60 FPS simulation loop` diganti menjadi `Deterministic fixed-step simulation loop` dengan skenario bahwa workbench tidak menampilkan angka FPS. Change `day-7-8-impact-map-micro-animations` lalu diarsipkan ke `openspec/changes/archive/2026-12-08-day-7-8-impact-map-micro-animations`.
 
 ## 2. Yang Berubah
 
@@ -32,6 +32,7 @@ src/
 ├── engine/safetyAnalyst.ts        # system & user prompt ditulis ulang (grounding, cloud-shine, solver otoritatif)
 ├── engine/topologyEvaluator.ts    # topologi atas instans + deteksi siklus yang konsisten
 ├── store/useAppStore.ts           # placeBlock selalu membuat instans baru; field fps dibuang
+├── store/viewport.ts              # + BLOCK_SIZE_PX (footprint blok di kanvas)
 ├── components/layout/ByokModal.tsx      # + LOAD AVAILABLE MODELS per provider
 ├── components/layout/McpGuideModal.tsx  # baru: tutorial MCP
 ├── components/layout/mcp-guide.css      # baru: gaya modal MCP
@@ -39,6 +40,8 @@ src/
 ├── components/workbench/InfiniteCanvas.tsx # + kartu flat + garis aksen per jenis
 └── index.css                      # + token --kind-*, .pid-node__card/.pid-node__accent
 api/analyze.ts                     # proxy mencoba kandidat model berurutan
+vercel.json                        # baru: header keamanan + CSP (kedua host AI di connect-src)
+Dockerfile, nginx.conf, docker-compose.yml, .dockerignore  # baru: self-host image statis
 ```
 
 Test baru atau diperbarui: `src/engine/topologyEvaluator.test.ts` (siklus dari instans kedua, siklus campuran instans, pasangan grid dan batang kendali), `src/store/useAppStore.test.ts` (dua instans satu jenis, nudge sel yang terisi, hapus independen), `src/services/aiAdapter.test.ts` (pemuatan model kedua provider, jalur error, 404 yang bisa ditindaklanjuti), `src/engine/safetyAnalyst.test.ts` (aturan solver-otoritatif, batasan *cloud-shine*, batas panjang), `api/analyze.test.ts` (fallback kandidat model untuk Groq dan Gemini).
@@ -69,19 +72,25 @@ Warna tidak pernah menjadi satu-satunya pembawa makna: label komponen tetap meny
 
 | Perintah | Hasil |
 | :--- | :--- |
-| `npx vitest run` | **23 file, 199 test hijau**, exit 0 |
+| `npx vitest run` | **23 file, 202 test hijau**, exit 0 |
 | `npx tsc --noEmit -p tsconfig.json` | exit 0 |
 | `npm run build` | exit 0 (type-check + build Vite) |
-| `node scripts/check-bundle-size.mjs` | total **110,95 KB gzipped**, anggaran `250 KB` |
-| `openspec validate day-7-8-impact-map-micro-animations --strict` | valid |
+| `node scripts/check-bundle-size.mjs` | total **111,07 KB gzipped**, anggaran `250 KB` |
+| `openspec validate --specs` | 6 spec hijau, exit 0 |
+
+Verifikasi di browser (dev server Vite): dropping tiga condenser berturut-turut di sel yang sama
+ menghasilkan tiga instans `.pid-node--condenser` pada posisi berbeda (680,360 / 800,360 / 800,480),
+ tanpa `id` DOM ganda, dan tanpa teks "FPS" di halaman. Modal `API KEY` menampilkan tiga id Gemini
+live (`gemini-3.6-flash`, `gemini-3-flash-preview`, `gemini-3.5-flash-lite`) dan tombol
+`LOAD AVAILABLE MODELS` aktif setelah kunci diisi.
 
 ## 5. Yang Belum Dicek
 
 * Katalog model Gemini dan Groq diverifikasi terhadap hasil pencarian dokumen provider, bukan terhadap panggilan API berkunci. Memasukkan satu kunci yang benar lalu menekan **`LOAD AVAILABLE MODELS`** adalah cara paling cepat memastikan id yang dipakai provider untuk kunci itu.
 * Mode **Groq BYOK** belum diuji ujung ke ujung dengan kunci Groq asli pada sesi ini; jalur kodenya sama dengan Gemini BYOK dan test memakai *mock fetch*.
+* **Image Docker belum diuji**: Docker tidak terpasang di mesin ini. Isi `Dockerfile` mengikuti CI (`npm ci` → `npm run test:run` → `npm run build`) dan `nginx.conf` hanya melayani `dist/` statis, tetapi `docker compose up -d` belum pernah dijalankan di sini.
 
 ## 6. Langkah Berikutnya
 
-1. Feature freeze (Hari 13): konfigurasi `vercel.json` dengan CSP untuk `https://generativelanguage.googleapis.com` dan `https://api.groq.com`, uji image Docker, deploy demo Vercel.
+1. Feature freeze (Hari 13): **CSP Vercel sudah ditambahkan** sebagai `vercel.json` di akar repo, dengan `connect-src` yang memuat `https://generativelanguage.googleapis.com` dan `https://api.groq.com` — keduanya wajib, karena jalur BYOK memanggil kedua host langsung dari browser dan CSP akan memblokir permintaan sebelum sampai ke server. `Dockerfile`, `nginx.conf`, `docker-compose.yml`, dan `.dockerignore` juga sudah ada di repo; image Docker **belum bisa diuji di mesin ini** karena Docker tidak terpasang.
 2. Rekaman video dan submit Devpost sebelum **11 Desember 2026 pukul 11:45 WIB**.
-3. Arsipkan OpenSpec change `day-7-8-impact-map-micro-animations` (18/18 task selesai, sudah tervalidasi strict) saat tidak ada perubahan perilaku lanjutan yang perlu masuk ke delta spec.

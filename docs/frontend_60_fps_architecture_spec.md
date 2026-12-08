@@ -173,7 +173,7 @@ Yang **tetap** sesuai dokumen ini dan sudah terimplementasi:
 * Simulasi fixed-step: 32 sub-step RK4 sebesar 0,5 ms per frame, waktu simulasi dari penghitung langkah, tanpa jam dinding.
 * Snapshot React bertrotas ±15 Hz (setiap 4 frame); kanvas osiloskop dimutasi langsung lewat `ref`, bukan lewat state React.
 * `Float32Array` ring buffer 180 titik per kanal.
-* Grid snapping 20 px, zoom berpusat kursor pada rentang $0.35\times$ hingga $2.2\times$, dan 5 blok inti dengan aturan sambungan port per media.
+* Grid snapping 20 px, zoom berpusat kursor pada rentang $0.35\times$ hingga $2.2\times$, dan 8 komponen inti dengan aturan sambungan port per media (lihat §9 untuk perubahan dari lima blok).
 * Verdict warna hanya berasal dari status solver; prediksi surrogate selalu ditampilkan bersama skor keyakinan dan OOD.
 
 ---

@@ -42,6 +42,22 @@ or build the application: the trained weights are committed.
 `npm run mcp:build` is needed once before an agent can attach to the server, because every client
 configuration launches the compiled server with plain `node <absolute path>`.
 
+## Deploying
+
+`vercel.json` sets the security headers for the public Vercel deployment, including the
+`Content-Security-Policy` that allows outbound calls only to the two AI providers the app uses
+(`generativelanguage.googleapis.com` and `api.groq.com`). The server keys `GROQ_API_KEY` and
+`GEMINI_API_KEY` are set as Vercel environment variables; they are never prefixed with `VITE_`.
+
+`Dockerfile`, `nginx.conf`, and `docker-compose.yml` build and serve the same static bundle for
+self-hosting:
+
+```bash
+docker compose up -d   # serves the app on http://localhost:8080
+```
+
+The Docker build runs the same test suite and production build as CI, so a broken image never ships.
+
 ## Engine modules
 
 | Module | Purpose |

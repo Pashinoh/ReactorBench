@@ -146,7 +146,7 @@ Target selesai dan unggah ke Devpost sebelum **11 Desember 2026 pukul 11:45 WIB*
 | Kriteria AI OpenBuild (Bobot) | Strategi ReactorBench untuk Skor Maksimal |
 | :--- | :--- |
 | **AI Integration & Execution (30%)** | Menggabungkan **Client-Side Neural Meltdown Predictor & Auto-Stabilizer** ($< 80\text{ KB}$) dengan **Telemetry-Grounded Safety Analyst** (mendukung *Zero-Key Demo Cache* dan *Gemini BYOK*), lengkap dengan *telemetry grounding* JSON. |
-| **Originality & Framing (25%)** | Membawa konsep *Electronics Workbench / Packet Tracer* ke ranah fisika reaktor 5-blok dan mitigasi radiasi berbasis bukti dengan antarmuka tenang yang tidak berisik. |
+| **Originality & Framing (25%)** | Membawa konsep *Electronics Workbench / Packet Tracer* ke ranah fisika reaktor 8-komponen dan mitigasi radiasi berbasis bukti dengan antarmuka tenang yang tidak berisik. |
 | **Usefulness & UX (25%)** | Tata letak sederhana **2 Mode + 1 Smart Inspector**, 5 animasi mikro fisika real-time, klik inspeksi dosis peta, akses web instan tanpa login, serta rilis desktop `.exe` luring. |
 | **Testing & Communication (20%)** | Dilengkapi tab **Verify & Math** bawaan browser, *OOD Confidence Meter*, serta dokumentasi jujur mengenai *failure cases* dan batasan model. |
 

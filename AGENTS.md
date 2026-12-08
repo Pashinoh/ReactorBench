@@ -55,8 +55,8 @@ reproducible install used by CI and the Docker build.
    the Gemini analyst may explain or advise; they never override the solver, and the UI must show
    their confidence (including the OOD score) next to the computed status.
 5. **Bundle budget is 250 KB gzipped, total.** Do not add a runtime dependency for a few lines of
-   code. No charting, 3D, auth, or AI SDK libraries. MapLibre is the only heavy dependency and only
-   in the impact-and-map view.
+   code. No charting, 3D, auth, or AI SDK libraries. The impact map is a schematic survey grid with
+   no basemap, so there is no heavy map dependency to keep.
 6. **No secrets in the repository.** The Gemini BYOK key lives in `sessionStorage` only; the server
    key lives in a Vercel environment variable without a `VITE_` prefix. Run
    `grep -rn "AIza" .` before any release. Model ids change faster than this repository does, so the

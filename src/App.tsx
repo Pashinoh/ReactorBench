@@ -11,7 +11,7 @@ import ByokModal from './components/layout/ByokModal';
 import McpGuideModal from './components/layout/McpGuideModal';
 import { decodeShareHash } from './utils/urlHashCodec';
 
-const LEFT_PANEL_WIDTH = 180;
+const LEFT_PANEL_WIDTH = 200;
 const RIGHT_PANEL_WIDTH = 320;
 const BOTTOM_PANEL_HEIGHT = 124;
 

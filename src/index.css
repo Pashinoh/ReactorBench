@@ -1505,33 +1505,6 @@ canvas.scope-canvas {
   background: #07111e;
 }
 
-.resizer-x {
-  width: 4px;
-  cursor: col-resize;
-  background: var(--border-hairline);
-  transition: background 120ms ease;
-  z-index: 5;
-}
-
-.resizer-x:hover,
-.resizer-x:active {
-  background: var(--accent-tactical);
-}
-
-.resizer-y {
-  height: 4px;
-  cursor: row-resize;
-  background: var(--border-hairline);
-  transition: background 120ms ease;
-  flex-shrink: 0;
-  z-index: 5;
-}
-
-.resizer-y:hover,
-.resizer-y:active {
-  background: var(--accent-tactical);
-}
-
 .telemetry-bar {
   height: 100%;
   border-top: none;

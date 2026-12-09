@@ -855,6 +855,10 @@ canvas.scope-canvas {
   font-size: 10px;
   pointer-events: none;
   user-select: none;
+  paint-order: stroke;
+  stroke: var(--bg-obsidian);
+  stroke-width: 4px;
+  stroke-linejoin: round;
   opacity: 0;
   transition: opacity 120ms ease;
 }
@@ -1756,6 +1760,10 @@ canvas.scope-canvas {
   font-weight: 600;
   fill: var(--text-offwhite);
   text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--bg-obsidian);
+  stroke-width: 4px;
+  stroke-linejoin: round;
 }
 
 .pid-node__readout {
@@ -1764,6 +1772,10 @@ canvas.scope-canvas {
   fill: var(--text-steel);
   text-anchor: middle;
   font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--bg-obsidian);
+  stroke-width: 4px;
+  stroke-linejoin: round;
 }
 
 /* Block Inspector Polish & Modern Switch -------------------------------- */

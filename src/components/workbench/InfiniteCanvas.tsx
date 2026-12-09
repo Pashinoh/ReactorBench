@@ -26,7 +26,7 @@ const BLOCK_WIDTH = BLOCK_SIZE_PX;
 const BLOCK_HEIGHT = BLOCK_SIZE_PX;
 const PORT_RADIUS = 6;
 const GRID_SIZE = 20;
-const HOVER_DETAIL_DELAY_MS = 3000;
+const HOVER_DETAIL_DELAY_MS = 1500;
 const HOVER_CARD_WIDTH = 228;
 const HOVER_CARD_HEIGHT = 168;
 
@@ -67,6 +67,11 @@ function wirePath(
   const dx = Math.abs(to.x - from.x);
   const dy = Math.abs(to.y - from.y);
   const offset = Math.max(40, Math.min(120, Math.max(dx, dy) * 0.45));
+
+  if (from.side === 'right' && to.side === 'left' && to.x - from.x > 300 && dy < 48) {
+    const dip = 128;
+    return `M${from.x},${from.y} C${from.x + offset},${from.y + dip} ${to.x - offset},${to.y + dip} ${to.x},${to.y}`;
+  }
 
   const c1x = from.x + (from.side === 'right' ? offset : from.side === 'left' ? -offset : 0);
   const c1y = from.y + (from.side === 'bottom' ? offset : from.side === 'top' ? -offset : 0);
@@ -839,21 +844,9 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
                       />
                       <text
                         className="port__label"
-                        x={
-                          offset.cx +
-                          (offset.side === 'right' ? 10 : offset.side === 'left' ? -10 : 0)
-                        }
-                        y={
-                          offset.cy +
-                          (offset.side === 'top' ? -10 : offset.side === 'bottom' ? 14 : 3)
-                        }
-                        textAnchor={
-                          offset.side === 'right'
-                            ? 'start'
-                            : offset.side === 'left'
-                            ? 'end'
-                            : 'middle'
-                        }
+                        x={offset.cx + (offset.side === 'left' ? -10 : 10)}
+                        y={offset.cy + 3}
+                        textAnchor={offset.side === 'left' ? 'end' : 'start'}
                         fill="var(--text-steel)"
                         fontSize="9"
                       >

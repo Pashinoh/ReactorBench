@@ -26,6 +26,9 @@ const BLOCK_WIDTH = BLOCK_SIZE_PX;
 const BLOCK_HEIGHT = BLOCK_SIZE_PX;
 const PORT_RADIUS = 6;
 const GRID_SIZE = 20;
+const HOVER_DETAIL_DELAY_MS = 3000;
+const HOVER_CARD_WIDTH = 228;
+const HOVER_CARD_HEIGHT = 168;
 
 type PortSide = 'top' | 'bottom' | 'left' | 'right';
 
@@ -102,6 +105,8 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
   const [hoveredWireKey, setHoveredWireKey] = useState<string | null>(null);
   const [cutHoverKey, setCutHoverKey] = useState<string | null>(null);
   const [connectionProblem, setConnectionProblem] = useState<string | null>(null);
+  const [hoveredDetailBlockId, setHoveredDetailBlockId] = useState<string | null>(null);
+  const hoverTimerRef = useRef<number | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
@@ -110,6 +115,36 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
     to?: PortRef;
     blockId?: string;
   } | null>(null);
+
+  const clearHoverDetail = useCallback((): void => {
+    if (hoverTimerRef.current !== null) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+    setHoveredDetailBlockId(null);
+  }, []);
+
+  const scheduleHoverDetail = useCallback(
+    (blockId: string): void => {
+      if (hoverTimerRef.current !== null) {
+        window.clearTimeout(hoverTimerRef.current);
+      }
+      setHoveredDetailBlockId((current) => (current === blockId ? current : null));
+      hoverTimerRef.current = window.setTimeout(() => {
+        hoverTimerRef.current = null;
+        setHoveredDetailBlockId(blockId);
+      }, HOVER_DETAIL_DELAY_MS);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (hoverTimerRef.current !== null) {
+        window.clearTimeout(hoverTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -213,6 +248,7 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
   const handleWheel = useCallback(
     (event: React.WheelEvent): void => {
       event.preventDefault();
+      clearHoverDetail();
       const svg = svgRef.current;
       if (!svg) return;
       const rect = svg.getBoundingClientRect();
@@ -241,6 +277,7 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
 
   const handlePointerDown = useCallback((event: React.PointerEvent): void => {
     if (event.button !== 0) return;
+    clearHoverDetail();
     setContextMenu(null);
     const target = event.target as HTMLElement;
     if (target.closest('.port, .block-node, .context-menu, .wire-cut-btn, .viewport-hud')) return;
@@ -312,6 +349,7 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
       const target = event.target as HTMLElement;
       if (target.closest('.port, .block-remove')) return;
       event.stopPropagation();
+      clearHoverDetail();
       setContextMenu(null);
       appStore.selectBlock(block.id);
 
@@ -652,6 +690,8 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
                 key={block.id}
                 className={`block-node pid-node pid-node--${block.kind} ${isSelected ? 'block-node--selected' : ''}`}
                 transform={`translate(${block.x}, ${block.y})`}
+                onPointerEnter={() => scheduleHoverDetail(block.id)}
+                onPointerLeave={clearHoverDetail}
                 onPointerDown={(event) => handleBlockPointerDown(event, block)}
                 onContextMenu={(event) => {
                   event.preventDefault();
@@ -902,6 +942,121 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
           RESET
         </button>
       </div>
+
+      {(() => {
+        const hoverBlock = hoveredDetailBlockId ? blocksById.get(hoveredDetailBlockId) : undefined;
+        if (!hoverBlock || contextMenu || pendingPort) return null;
+        const spec = blockSpec(hoverBlock.kind);
+        const vp = viewportRef.current;
+        const svgRect = svgRef.current?.getBoundingClientRect();
+        const viewW = svgRect?.width || 800;
+        const viewH = svgRect?.height || 600;
+        const rightX = vp.panX + (hoverBlock.x + BLOCK_WIDTH + 14) * vp.zoom;
+        const leftX = vp.panX + hoverBlock.x * vp.zoom - HOVER_CARD_WIDTH - 14;
+        const cardX = rightX + HOVER_CARD_WIDTH <= viewW - 12 ? rightX : Math.max(12, leftX);
+        const cardY = Math.max(
+          12,
+          Math.min(viewH - HOVER_CARD_HEIGHT - 12, vp.panY + hoverBlock.y * vp.zoom),
+        );
+
+        const wiredCount = connections.filter(
+          (conn) => conn.from.blockId === hoverBlock.id || conn.to.blockId === hoverBlock.id,
+        ).length;
+
+        const detailStatus = (() => {
+          switch (hoverBlock.kind) {
+            case 'reactor-core':
+              return userControls.scram ? 'SCRAM' : `${thermalMw.toFixed(0)} MWth`;
+            case 'control-rods':
+              return `${Math.round(rodInsertion * 100)}% IN`;
+            case 'coolant-pump':
+              return userControls.pumpFailed ? 'TRIPPED' : 'RUNNING';
+            case 'heat-sink':
+            case 'condenser':
+              return userControls.heatSinkDisconnected ? 'ISOLATED' : 'ACTIVE';
+            case 'power-grid':
+            case 'turbine-generator':
+              return topology.gridConnected ? 'ONLINE' : 'OFFLINE';
+            case 'feedwater-pump':
+              return !userControls.pumpFailed && controls.pumpFlowMultiplier > 0 ? 'ACTIVE' : 'OFF';
+          }
+        })();
+
+        const detailMetrics: { label: string; value: string }[] = (() => {
+          switch (hoverBlock.kind) {
+            case 'reactor-core':
+              return [
+                { label: 'Fuel temp', value: `${telemetry.fuelTempC.toFixed(1)} °C` },
+                { label: 'Coolant temp', value: `${telemetry.coolantTempC.toFixed(1)} °C` },
+              ];
+            case 'control-rods':
+              return [
+                { label: 'Insertion', value: `${Math.round(rodInsertion * 100)}%` },
+                { label: 'Rod link', value: topology.rodControlConnected ? 'Wired' : 'Unwired' },
+              ];
+            case 'coolant-pump':
+              return [
+                { label: 'Pump flow', value: `${Math.round(controls.pumpFlowMultiplier * 100)}%` },
+                { label: 'Coolant loop', value: topology.closedCoolantLoop ? 'Closed' : 'Open' },
+              ];
+            case 'heat-sink':
+              return [
+                { label: 'Thermal load', value: `${thermalMw.toFixed(0)} MWth` },
+                { label: 'Loop', value: topology.closedCoolantLoop ? 'Closed' : 'Open' },
+              ];
+            case 'power-grid':
+            case 'turbine-generator':
+              return [
+                {
+                  label: 'Electric out',
+                  value: topology.gridConnected ? `${(thermalMw * 0.33).toFixed(0)} MWe` : '0 MWe',
+                },
+                { label: 'Steam link', value: topology.gridConnected ? 'Connected' : 'Offline' },
+              ];
+            case 'condenser':
+              return [
+                { label: 'Coolant temp', value: `${telemetry.coolantTempC.toFixed(1)} °C` },
+                { label: 'Cooling', value: userControls.heatSinkDisconnected ? 'Cut' : 'Active' },
+              ];
+            case 'feedwater-pump':
+              return [
+                { label: 'Feed flow', value: `${Math.round(controls.pumpFlowMultiplier * 100)}%` },
+                { label: 'Trip state', value: userControls.pumpFailed ? 'Fault' : 'OK' },
+              ];
+          }
+        })();
+
+        return (
+          <div
+            className="canvas-hover-detail"
+            role="tooltip"
+            style={{ left: cardX, top: cardY }}
+          >
+            <div
+              className="canvas-hover-detail__accent"
+              style={{ background: `var(--kind-${hoverBlock.kind})` }}
+            />
+            <div className="canvas-hover-detail__head">
+              <span className="canvas-hover-detail__title">{spec.label}</span>
+              <span className="canvas-hover-detail__status">{detailStatus}</span>
+            </div>
+            <p className="canvas-hover-detail__summary">{spec.summary}</p>
+            <dl className="canvas-hover-detail__metrics">
+              {detailMetrics.map((row) => (
+                <div key={row.label}>
+                  <dt>{row.label}</dt>
+                  <dd>{row.value}</dd>
+                </div>
+              ))}
+              <div>
+                <dt>Connections</dt>
+                <dd>{wiredCount} / {spec.ports.length} ports</dd>
+              </div>
+            </dl>
+            <div className="canvas-hover-detail__hint">Click to tune · Right-click for actions</div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

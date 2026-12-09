@@ -6,24 +6,27 @@ interface BlockInspectorProps {
   snapshot: AppSnapshot;
 }
 
-export default function BlockInspector({ snapshot }: BlockInspectorProps): JSX.Element {
+export default function BlockInspector({ snapshot }: BlockInspectorProps): JSX.Element | null {
   const { selectedBlockId, userControls, topology } = snapshot;
   const block = selectedBlockId ? snapshot.placed.find((b) => b.id === selectedBlockId) : undefined;
   const spec = block ? blockSpec(block.kind) : undefined;
 
-  return (
-    <section className="block-inspector" aria-label="Block Inspector">
-      <h2 className="inspector__title">Inspector</h2>
+  if (!block) return null;
 
-      {!block ? (
-        <div className="block-inspector__empty">
-          Click a block on the canvas to inspect and control it.
-        </div>
-      ) : (
-        <div className="block-inspector__card">
+  return (
+    <div className="block-inspector">
+      <div className="block-inspector__card">
           <div className="block-inspector__header">
             <span className="inspector__label">{spec?.label ?? ''}</span>
-            <span className="block-inspector__badge">{block.kind.replace('-', ' ').toUpperCase()}</span>
+            <button
+              type="button"
+              className="block-inspector__remove"
+              title={`Remove ${spec?.label ?? 'component'} from the canvas`}
+              aria-label={`Remove ${spec?.label ?? 'component'} from the canvas`}
+              onClick={() => appStore.removeBlock(block.id)}
+            >
+              REMOVE
+            </button>
           </div>
 
           {block.kind === 'reactor-core' && (
@@ -126,7 +129,7 @@ export default function BlockInspector({ snapshot }: BlockInspectorProps): JSX.E
                   aria-label="Coolant pump flow multiplier"
                 />
               </div>
-              <div className="toggle-control" role="checkbox" aria-checked={userControls.pumpFailed}>
+              <label className="toggle-control" htmlFor="control-pump-failed">
                 <input
                   id="control-pump-failed"
                   name="pump-failed"
@@ -135,13 +138,13 @@ export default function BlockInspector({ snapshot }: BlockInspectorProps): JSX.E
                   onChange={() => appStore.togglePumpFailed()}
                   aria-label="Inject pump failure"
                 />
-                Pump failure (fault injection)
-              </div>
+                <span>Pump failure (fault injection)</span>
+              </label>
             </>
           )}
 
           {block.kind === 'heat-sink' && (
-            <div className="toggle-control" role="checkbox" aria-checked={userControls.heatSinkDisconnected}>
+            <label className="toggle-control" htmlFor="control-heat-sink-disconnected">
               <input
                 id="control-heat-sink-disconnected"
                 name="heat-sink-disconnected"
@@ -150,8 +153,8 @@ export default function BlockInspector({ snapshot }: BlockInspectorProps): JSX.E
                 onChange={() => appStore.toggleHeatSinkDisconnected()}
                 aria-label="Disconnect heat sink"
               />
-              Heat sink disconnected (fault injection)
-            </div>
+              <span>Heat sink disconnected (fault injection)</span>
+            </label>
           )}
 
           {block.kind === 'power-grid' && (
@@ -168,7 +171,6 @@ export default function BlockInspector({ snapshot }: BlockInspectorProps): JSX.E
             </p>
           )}
         </div>
-      )}
-    </section>
+    </div>
   );
 }

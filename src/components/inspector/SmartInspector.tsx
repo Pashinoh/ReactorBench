@@ -73,7 +73,7 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
           className={`inspector-tab ${inspectorTab === 'ai' ? 'inspector-tab--active' : ''}`}
           onClick={() => setInspectorTab('ai')}
         >
-          AI SAFETY
+          SAFETY
         </button>
         <button
           type="button"
@@ -82,7 +82,7 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
           className={`inspector-tab ${inspectorTab === 'verify' ? 'inspector-tab--active' : ''}`}
           onClick={() => setInspectorTab('verify')}
         >
-          VERIFY &amp; MATH
+          VERIFY
         </button>
       </div>
 

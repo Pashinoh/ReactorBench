@@ -6,32 +6,22 @@ interface McpGuideModalProps {
   onClose: () => void;
 }
 
-interface Step {
-  number: number;
-  label: string;
-  command: string;
-  hint?: string;
-}
+const SERVER_PATH = '<absolute-path>/mcp-server/.dist/index.js';
 
-const STEPS: Step[] = [
+const CLIENT_CONFIG = JSON.stringify(
   {
-    number: 1,
-    label: 'Build the server.',
-    command: 'npm run mcp:build',
+    mcpServers: {
+      reactorbench: {
+        command: 'node',
+        args: [SERVER_PATH],
+      },
+    },
   },
-  {
-    number: 2,
-    label: 'Point an AI client at it.',
-    command: 'npm run mcp:setup -- --write <client>',
-    hint: 'Use --print <client> to only show the configuration.',
-  },
-  {
-    number: 3,
-    label: 'For clients that need a URL instead of a command.',
-    command: 'npm run mcp -- --http --port 3000',
-    hint: 'URL: http://127.0.0.1:3000',
-  },
-];
+  null,
+  2,
+);
+
+const LOOPBACK_URL = 'http://127.0.0.1:3000';
 
 const SUPPORTED_CLIENTS: readonly string[] = [
   'Claude Desktop',
@@ -47,25 +37,6 @@ const SUPPORTED_CLIENTS: readonly string[] = [
   'Cline',
 ] as const;
 
-const EXPOSES = [
-  {
-    name: 'reactor://presets',
-    description: 'Resource: the shipped preset constants for MODERN_PWR and LEGACY_RBMK.',
-  },
-  {
-    name: 'reactor_simulate',
-    description: 'Tool: run the RK4 solver for a preset and duration.',
-  },
-  {
-    name: 'reactor_validate_surrogate',
-    description: 'Tool: check the neural surrogate against seeded scenarios.',
-  },
-  {
-    name: 'reactor_update_preset',
-    description: 'Tool: patch preset constants. A preset write is a dry run unless the agent explicitly applies it.',
-  },
-] as const;
-
 const FOCUSABLE_SELECTOR =
   'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
@@ -73,11 +44,10 @@ export default function McpGuideModal({
   open,
   onClose,
 }: McpGuideModalProps): JSX.Element | null {
-  const backdropRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const firstFocusRef = useRef<HTMLButtonElement>(null);
   const previousActiveRef = useRef<HTMLElement | null>(null);
-  const [copiedCommand, setCopiedCommand] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -134,18 +104,15 @@ export default function McpGuideModal({
     nodes[nextIndex]?.focus({ preventScroll: true });
   };
 
-  const handleCopy = (command: string): void => {
-    setCopiedCommand(command);
+  const handleCopy = (label: string, text: string): void => {
+    setCopied(label);
     if (copyTimerRef.current !== null) {
       window.clearTimeout(copyTimerRef.current);
     }
-    copyTimerRef.current = window.setTimeout(
-      () => setCopiedCommand(null),
-      2000,
-    );
+    copyTimerRef.current = window.setTimeout(() => setCopied(null), 2000);
 
     if (navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(command).catch(() => {});
+      void navigator.clipboard.writeText(text).catch(() => {});
     }
   };
 
@@ -153,7 +120,6 @@ export default function McpGuideModal({
 
   return (
     <div
-      ref={backdropRef}
       className="mcp-guide-backdrop"
       role="dialog"
       aria-modal="true"
@@ -161,21 +127,17 @@ export default function McpGuideModal({
       onClick={handleBackdropClick}
       onKeyDown={handleKeyDown}
     >
-      <div
-        ref={dialogRef}
-        className="mcp-guide-card"
-        tabIndex={-1}
-      >
+      <div ref={dialogRef} className="mcp-guide-card" tabIndex={-1}>
         <div className="mcp-guide__header">
           <h2 id="mcp-guide-title" className="mcp-guide__title">
-            MCP connection guide
+            MCP connection
           </h2>
           <button
             ref={firstFocusRef}
             type="button"
             className="mcp-guide__close"
             onClick={onClose}
-            aria-label="Close MCP guide"
+            aria-label="Close MCP connection guide"
           >
             Close
           </button>
@@ -183,68 +145,54 @@ export default function McpGuideModal({
 
         <div className="mcp-guide__body">
           <p className="mcp-guide__text">
-            The MCP server is a separate local program that runs the same physics
-            engine as this website. The page does not connect to it. An AI client
-            on the same machine connects to the server.
+            The local MCP server runs the same physics engine as this page. Build it once with{' '}
+            <code className="mcp-guide__code-inline">npm run mcp:build</code>, then point any MCP
+            client at it.
           </p>
 
           <div className="mcp-guide__section">
-            <h3 className="mcp-guide__section-title">Steps</h3>
-            <div className="mcp-guide__steps">
-              {STEPS.map((step) => (
-                <div key={step.number} className="mcp-guide__step">
-                  <div className="mcp-guide__step-head">
-                    <span className="mcp-guide__step-number">
-                      {step.number}
-                    </span>
-                    <span className="mcp-guide__step-label">{step.label}</span>
-                  </div>
-                  <div className="mcp-guide__command-wrap">
-                    <div className="mcp-guide__command">{step.command}</div>
-                    <button
-                      type="button"
-                      className="mcp-guide__copy-btn"
-                      onClick={() => handleCopy(step.command)}
-                      aria-label={
-                        copiedCommand === step.command
-                          ? 'Copied to clipboard'
-                          : 'Copy command to clipboard'
-                      }
-                    >
-                      {copiedCommand === step.command ? 'COPIED' : 'Copy'}
-                    </button>
-                  </div>
-                  {step.hint && (
-                    <p className="mcp-guide__hint">{step.hint}</p>
-                  )}
-                </div>
-              ))}
+            <div className="mcp-guide__section-head">
+              <h3 className="mcp-guide__section-title">Client configuration</h3>
+              <button
+                type="button"
+                className="mcp-guide__copy-btn"
+                onClick={() => handleCopy('config', CLIENT_CONFIG)}
+                aria-label="Copy MCP client configuration"
+              >
+                {copied === 'config' ? 'COPIED' : 'COPY JSON'}
+              </button>
             </div>
+            <pre className="mcp-guide__code">{CLIENT_CONFIG}</pre>
           </div>
 
           <div className="mcp-guide__section">
-            <h3 className="mcp-guide__section-title">Supported AI clients</h3>
-            <p className="mcp-guide__text">
-              {SUPPORTED_CLIENTS.join(', ')}.
+            <h3 className="mcp-guide__section-title">URL transport</h3>
+            <div className="mcp-guide__row">
+              <code className="mcp-guide__code-inline">{LOOPBACK_URL}</code>
+              <button
+                type="button"
+                className="mcp-guide__copy-btn"
+                onClick={() => handleCopy('url', LOOPBACK_URL)}
+                aria-label="Copy loopback URL"
+              >
+                {copied === 'url' ? 'COPIED' : 'COPY'}
+              </button>
+            </div>
+            <p className="mcp-guide__hint">
+              Start it with{' '}
+              <code className="mcp-guide__code-inline">npm run mcp -- --http --port 3000</code>.
             </p>
           </div>
 
           <div className="mcp-guide__section">
-            <h3 className="mcp-guide__section-title">What the server exposes</h3>
-            <div className="mcp-guide__exposes">
-              {EXPOSES.map((item) => (
-                <div key={item.name} className="mcp-guide__expose-item">
-                  <span className="mcp-guide__expose-name">{item.name}:</span>
-                  <span>{item.description}</span>
-                </div>
-              ))}
-            </div>
+            <h3 className="mcp-guide__section-title">Supported clients</h3>
+            <p className="mcp-guide__text">{SUPPORTED_CLIENTS.join(' · ')}</p>
           </div>
 
           <p className="mcp-guide__note">
-            The server talks to the same solver as this page. API keys entered in
-            this page stay in the browser tab and are never sent to the MCP
-            server. The MCP server is a developer tool, not a hosted service.
+            Exposes <code className="mcp-guide__code-inline">reactor://presets</code> plus the
+            simulate, surrogate-validate, and guarded preset-update tools. API keys stay in this
+            browser tab and are never sent to the server.
           </p>
         </div>
       </div>

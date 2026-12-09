@@ -3,8 +3,7 @@ import { appStore, useAppSnapshot } from './store/useAppStore';
 import TopBar from './components/layout/TopBar';
 import InfiniteCanvas from './components/workbench/InfiniteCanvas';
 import ComponentDock from './components/workbench/ComponentDock';
-import FaultCard from './components/workbench/FaultCard';
-import BlockInspector from './components/inspector/BlockInspector';
+import ControlDeck from './components/workbench/ControlDeck';
 import TelemetryBar from './components/workbench/TelemetryBar';
 import SmartInspector from './components/inspector/SmartInspector';
 import ImpactMapView from './components/impact/ImpactMapView';
@@ -21,7 +20,7 @@ export default function App(): JSX.Element {
   const loopStarted = useRef(false);
   const snapshot = useAppSnapshot();
   const isImpact = snapshot.mode === 'impact';
-  const [leftWidth, setLeftWidth] = useState(230);
+  const [leftWidth, setLeftWidth] = useState(180);
   const [rightWidth, setRightWidth] = useState(320);
   const [bottomHeight, setBottomHeight] = useState(124);
   const [mcpGuideOpen, setMcpGuideOpen] = useState(false);
@@ -39,7 +38,7 @@ export default function App(): JSX.Element {
 
     const onMove = (event: PointerEvent): void => {
       if (axis === 'left') {
-        setLeftWidth(Math.max(180, Math.min(360, initLeft + (event.clientX - startX))));
+        setLeftWidth(Math.max(164, Math.min(320, initLeft + (event.clientX - startX))));
       } else if (axis === 'right') {
         setRightWidth(Math.max(260, Math.min(480, initRight - (event.clientX - startX))));
       } else {
@@ -85,10 +84,9 @@ export default function App(): JSX.Element {
           className={`view-layer workbench-layer ${isImpact ? '' : 'view-layer--active'}`}
           style={{ gridTemplateColumns: `${leftWidth}px 4px 1fr` }}
         >
-          <aside className="left-sidebar" aria-label="Components, Faults, and Block Inspector">
+          <aside className="left-sidebar" aria-label="Components and reactor controls">
             <ComponentDock />
-            <BlockInspector snapshot={snapshot} />
-            <FaultCard snapshot={snapshot} />
+            <ControlDeck snapshot={snapshot} />
           </aside>
           <div
             className="resizer-x"

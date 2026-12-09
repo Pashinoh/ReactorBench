@@ -6,17 +6,10 @@ interface FaultCardProps {
 }
 
 export default function FaultCard({ snapshot }: FaultCardProps): JSX.Element {
-  const { userControls, presetId } = snapshot;
+  const { userControls } = snapshot;
 
   return (
-    <section className="fault-card" aria-label="Fault injection controls">
-      <div className="fault-card__header">
-        <h2 className="dock__title" style={{ margin: 0 }}>
-          Fault Injection
-        </h2>
-        <span className="fault-card__arch">{presetId === 'LEGACY_RBMK' ? 'RBMK' : 'PWR'}</span>
-      </div>
-
+    <div className="fault-card">
       <div className="fault-card__list">
         <button
           type="button"
@@ -58,6 +51,6 @@ export default function FaultCard({ snapshot }: FaultCardProps): JSX.Element {
       >
         Reset Core &amp; Faults
       </button>
-    </section>
+    </div>
   );
 }

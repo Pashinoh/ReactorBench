@@ -121,10 +121,11 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   height: var(--top-bar-height);
   background: var(--bg-surface);
   border-bottom: var(--hairline) solid var(--border-hairline);
-  padding: 0 16px;
+  padding: 0 12px;
   flex-shrink: 0;
   z-index: 10;
 }
@@ -136,7 +137,13 @@ body,
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--text-offwhite);
-  font-size: 16px;
+  font-size: 15px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.top-bar__brand-text {
+  white-space: nowrap;
 }
 
 .top-bar__mode {
@@ -178,7 +185,21 @@ body,
 .top-bar__section {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
+  min-width: 0;
+}
+
+.top-bar__primary {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+
+.top-bar__utilities {
+  flex-shrink: 0;
+}
+
+.top-bar .button {
+  white-space: nowrap;
 }
 
 .preset-select {
@@ -197,6 +218,20 @@ body,
   border-color: var(--accent-tactical);
 }
 
+.top-bar__select--preset {
+  max-width: 132px;
+}
+
+.top-bar__select--mission {
+  max-width: 150px;
+}
+
+@media (max-width: 1220px) {
+  .top-bar__brand-text {
+    display: none;
+  }
+}
+
 .preset-select__label {
   /* Visually hidden but still exposed to assistive technology. */
   position: absolute;
@@ -208,32 +243,6 @@ body,
   clip: rect(0, 0, 0, 0);
   border: 0;
   white-space: nowrap;
-}
-
-.loop-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border: var(--hairline) solid var(--border-hairline);
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-steel);
-  background: var(--bg-elevated);
-}
-
-.loop-pill__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--status-nominal);
-}
-
-.loop-pill--open .loop-pill__dot {
-  background: var(--status-critical);
 }
 
 .button {
@@ -338,6 +347,45 @@ canvas.scope-canvas {
   overflow-y: auto;
   flex-shrink: 0;
   z-index: 5;
+}
+
+.inspector-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 10px;
+  border-bottom: var(--hairline) solid var(--border-hairline);
+  background: var(--bg-surface);
+  flex-shrink: 0;
+}
+
+.inspector-tab {
+  flex: 1 1 0;
+  padding: 11px 8px 9px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-steel);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.inspector-tab:hover {
+  color: var(--text-offwhite);
+}
+
+.inspector-tab--active {
+  color: var(--text-offwhite);
+  border-bottom-color: var(--accent-tactical);
+}
+
+.inspector-tab:focus-visible {
+  outline: 2px solid var(--accent-tactical);
+  outline-offset: -2px;
 }
 
 .inspector__section {
@@ -584,18 +632,6 @@ canvas.scope-canvas {
   gap: 8px;
 }
 
-.fault-card__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.fault-card__arch {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--text-steel);
-}
-
 .fault-card__list {
   display: flex;
   flex-direction: column;
@@ -739,6 +775,14 @@ canvas.scope-canvas {
   font-size: 10px;
   pointer-events: none;
   user-select: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.pid-node:hover .port__label,
+.block-node--selected .port__label,
+.canvas-viewport--wiring .port__label {
+  opacity: 1;
 }
 
 .canvas-hint {
@@ -1205,7 +1249,7 @@ canvas.scope-canvas {
 
 .workbench-layer.view-layer--active {
   display: grid;
-  grid-template-columns: 230px 1fr;
+  grid-template-columns: 180px 1fr;
   height: 100%;
   overflow: hidden;
 }
@@ -1226,35 +1270,91 @@ canvas.scope-canvas {
   border-bottom: var(--hairline) solid var(--border-hairline);
   border-radius: 0;
   box-shadow: none;
-  padding: 12px;
+  padding: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
 }
 
-.left-sidebar .fault-card {
-  position: static;
-  width: 100%;
-  border: none;
-  border-top: var(--hairline) solid var(--border-hairline);
-  border-radius: 0;
-  box-shadow: none;
-  background: transparent;
-  padding: 12px;
+.left-sidebar .dock__title {
+  grid-column: 1 / -1;
+  margin-bottom: 2px;
 }
 
 .left-sidebar .dock__item {
-  padding: 7px 10px;
+  margin-bottom: 0;
+  padding: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
 }
 
-.block-inspector {
-  padding: 12px;
+.left-sidebar .dock__icon {
+  width: 18px;
+  height: 18px;
+}
+
+.left-sidebar .dock__label {
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+.control-deck {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding: 10px;
+  border-top: var(--hairline) solid var(--border-hairline);
+  min-height: 0;
 }
 
-.block-inspector__empty {
-  font-size: 12px;
+.control-deck__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.control-deck__arch {
+  font-family: var(--font-mono);
+  font-size: 10px;
   color: var(--text-steel);
+}
+
+.control-deck__hint {
+  margin: 0;
+  font-size: 11px;
   line-height: 1.4;
+  color: var(--text-steel);
+}
+
+.control-deck__subhead {
+  margin: 4px 0 0;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-steel);
+}
+
+.control-deck .block-inspector {
+  padding: 0;
+}
+
+.control-deck .fault-card {
+  position: static;
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+}
+
+.block-inspector {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .workbench-center {
@@ -1530,13 +1630,23 @@ canvas.scope-canvas {
   user-select: none;
 }
 
-/* Flat Swiss instrument card: hairline frame, elevated fill, small radius,
-   no shadow, no gradient, kind-colour top rule so each type reads at a glance. */
+/* Flat instrument card: the node floats directly on the dot grid. The frame
+   only appears on hover or selection so the P&ID symbols stay unboxed. */
 .pid-node__card {
-  fill: var(--bg-elevated);
-  stroke: var(--border-hairline);
+  fill: transparent;
+  stroke: transparent;
   stroke-width: var(--hairline);
   stroke-linejoin: round;
+  transition: stroke 120ms ease;
+}
+
+.pid-node:hover .pid-node__card {
+  stroke: var(--border-hairline);
+}
+
+.block-node--selected .pid-node__card {
+  stroke: var(--accent-tactical);
+  stroke-opacity: 0.55;
 }
 
 .pid-node--reactor-core .pid-node__accent {
@@ -1597,16 +1707,6 @@ canvas.scope-canvas {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-
-.block-inspector__badge {
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(56, 189, 248, 0.12);
-  color: #38bdf8;
 }
 
 .switch-control {

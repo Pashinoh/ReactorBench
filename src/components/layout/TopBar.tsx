@@ -14,7 +14,7 @@ const PRESETS: { id: string; label: string }[] = [
 ];
 
 export default function TopBar({ snapshot, onOpenMcpGuide }: TopBarProps): JSX.Element {
-  const { presetId, mode, paused, userControls, topology, activeMissionId, aiConfig } = snapshot;
+  const { presetId, mode, paused, userControls, activeMissionId, aiConfig } = snapshot;
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
 
@@ -61,9 +61,8 @@ export default function TopBar({ snapshot, onOpenMcpGuide }: TopBarProps): JSX.E
             strokeLinejoin="round"
           />
         </svg>
-        REACTORBENCH
+        <span className="top-bar__brand-text">REACTORBENCH</span>
       </div>
-
       <div className="top-bar__section top-bar__mode">
         <button
           type="button"
@@ -83,14 +82,14 @@ export default function TopBar({ snapshot, onOpenMcpGuide }: TopBarProps): JSX.E
         </button>
       </div>
 
-      <div className="top-bar__section">
+      <div className="top-bar__section top-bar__primary">
         <label htmlFor="top-bar-preset-select" className="preset-select__label">
           Preset
         </label>
         <select
           id="top-bar-preset-select"
           name="preset-select"
-          className="preset-select"
+          className="preset-select top-bar__select--preset"
           value={presetId}
           onChange={(event) => appStore.setPreset(event.target.value)}
         >
@@ -107,7 +106,7 @@ export default function TopBar({ snapshot, onOpenMcpGuide }: TopBarProps): JSX.E
         <select
           id="top-bar-mission-select"
           name="mission-select"
-          className="preset-select"
+          className="preset-select top-bar__select--mission"
           value={activeMissionId ?? ''}
           onChange={(event) => {
             const value = event.target.value;
@@ -121,14 +120,6 @@ export default function TopBar({ snapshot, onOpenMcpGuide }: TopBarProps): JSX.E
             </option>
           ))}
         </select>
-
-        <div
-          className={`loop-pill ${topology.closedCoolantLoop ? '' : 'loop-pill--open'}`}
-          data-loop={topology.closedCoolantLoop ? 'closed' : 'open'}
-        >
-          <span className="loop-pill__dot" aria-hidden="true"></span>
-          {topology.closedCoolantLoop ? 'LOOP CLOSED' : 'LOOP OPEN'}
-        </div>
 
         <button
           type="button"
@@ -152,10 +143,12 @@ export default function TopBar({ snapshot, onOpenMcpGuide }: TopBarProps): JSX.E
         >
           SCRAM
         </button>
+      </div>
 
+      <div className="top-bar__section top-bar__utilities">
         <button
           type="button"
-          className="button"
+          className="button button--compact"
           onClick={handleShare}
           title="Encode current configuration into URL hash"
         >
@@ -164,8 +157,9 @@ export default function TopBar({ snapshot, onOpenMcpGuide }: TopBarProps): JSX.E
 
         <button
           type="button"
-          className="button"
+          className="button button--compact"
           onClick={() => appStore.setAiModalOpen(true)}
+          title="Configure the AI provider"
         >
           {keyBadge}
         </button>
@@ -173,7 +167,7 @@ export default function TopBar({ snapshot, onOpenMcpGuide }: TopBarProps): JSX.E
         {onOpenMcpGuide && (
           <button
             type="button"
-            className="button"
+            className="button button--compact"
             onClick={onOpenMcpGuide}
             aria-label="Open MCP connection guide"
           >

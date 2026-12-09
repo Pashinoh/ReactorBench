@@ -6,24 +6,18 @@ interface BlockInspectorProps {
   snapshot: AppSnapshot;
 }
 
-export default function BlockInspector({ snapshot }: BlockInspectorProps): JSX.Element {
+export default function BlockInspector({ snapshot }: BlockInspectorProps): JSX.Element | null {
   const { selectedBlockId, userControls, topology } = snapshot;
   const block = selectedBlockId ? snapshot.placed.find((b) => b.id === selectedBlockId) : undefined;
   const spec = block ? blockSpec(block.kind) : undefined;
 
-  return (
-    <section className="block-inspector" aria-label="Block Inspector">
-      <h2 className="inspector__title">Inspector</h2>
+  if (!block) return null;
 
-      {!block ? (
-        <div className="block-inspector__empty">
-          Click a block on the canvas to inspect and control it.
-        </div>
-      ) : (
-        <div className="block-inspector__card">
+  return (
+    <div className="block-inspector">
+      <div className="block-inspector__card">
           <div className="block-inspector__header">
             <span className="inspector__label">{spec?.label ?? ''}</span>
-            <span className="block-inspector__badge">{block.kind.replace('-', ' ').toUpperCase()}</span>
           </div>
 
           {block.kind === 'reactor-core' && (
@@ -168,7 +162,6 @@ export default function BlockInspector({ snapshot }: BlockInspectorProps): JSX.E
             </p>
           )}
         </div>
-      )}
-    </section>
+    </div>
   );
 }

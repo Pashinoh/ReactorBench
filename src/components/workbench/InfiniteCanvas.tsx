@@ -36,6 +36,27 @@ interface PortOffset {
   side: PortSide;
 }
 
+interface PlacedBounds {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+function placedBounds(blocks: readonly PlacedBlock[]): PlacedBounds {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const block of blocks) {
+    minX = Math.min(minX, block.x - 20);
+    minY = Math.min(minY, block.y - 20);
+    maxX = Math.max(maxX, block.x + BLOCK_WIDTH + 20);
+    maxY = Math.max(maxY, block.y + BLOCK_HEIGHT + 40);
+  }
+  return { minX, minY, maxX, maxY };
+}
+
 function wirePath(
   from: PortOffset & { x: number; y: number },
   to: PortOffset & { x: number; y: number }
@@ -126,9 +147,23 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
   }, []);
 
   const handleResetView = useCallback((): void => {
-    viewportRef.current = { panX: 0, panY: 0, zoom: 1 };
+    const svg = svgRef.current;
+    const rect = svg?.getBoundingClientRect();
+    if (!rect || placed.length === 0) {
+      viewportRef.current = { panX: 0, panY: 0, zoom: 1 };
+      applyViewport();
+      return;
+    }
+    const { minX, minY, maxX, maxY } = placedBounds(placed);
+    const worldCenterX = (minX + maxX) / 2;
+    const worldCenterY = (minY + maxY) / 2;
+    viewportRef.current = {
+      zoom: 1,
+      panX: rect.width / 2 - worldCenterX,
+      panY: rect.height / 2 - worldCenterY,
+    };
     applyViewport();
-  }, [applyViewport]);
+  }, [applyViewport, placed]);
 
   const handleFitAll = useCallback((): void => {
     const svg = svgRef.current;
@@ -137,16 +172,7 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
       return;
     }
     const rect = svg.getBoundingClientRect();
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const block of placed) {
-      minX = Math.min(minX, block.x - 20);
-      minY = Math.min(minY, block.y - 20);
-      maxX = Math.max(maxX, block.x + BLOCK_WIDTH + 20);
-      maxY = Math.max(maxY, block.y + BLOCK_HEIGHT + 40);
-    }
+    const { minX, minY, maxX, maxY } = placedBounds(placed);
     const availW = Math.max(200, rect.width - 40);
     const availH = Math.max(200, rect.height - 56);
     const zoom = clampZoom(Math.min(1.15, Math.min(availW / (maxX - minX), availH / (maxY - minY))));
@@ -159,6 +185,16 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
     };
     applyViewport();
   }, [applyViewport, handleResetView, placed]);
+
+  const didInitialFit = useRef(false);
+  const fitAllRef = useRef(handleFitAll);
+  fitAllRef.current = handleFitAll;
+
+  useEffect(() => {
+    if (didInitialFit.current) return;
+    didInitialFit.current = true;
+    fitAllRef.current();
+  }, []);
 
   useEffect(() => {
     applyViewport();
@@ -197,7 +233,7 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
     if (event.button !== 0) return;
     setContextMenu(null);
     const target = event.target as HTMLElement;
-    if (target.closest('.port, .block-node, .context-menu, .wire-cut-btn')) return;
+    if (target.closest('.port, .block-node, .context-menu, .wire-cut-btn, .viewport-hud')) return;
     wireMode.current = false;
     wireFrom.current = null;
     setPendingPort(null);
@@ -417,7 +453,7 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
 
   return (
     <div
-      className="canvas-viewport"
+      className={`canvas-viewport ${pendingPort ? 'canvas-viewport--wiring' : ''}`}
       onDrop={handleDrop}
       onDragOver={handleDragOver}
       onPointerDown={handlePointerDown}
@@ -760,7 +796,7 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
                         r={PORT_RADIUS}
                       />
                       <text
-                        className="block-node__summary"
+                        className="port__label"
                         x={
                           offset.cx +
                           (offset.side === 'right' ? 10 : offset.side === 'left' ? -10 : 0)
@@ -839,8 +875,7 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
               type="button"
               className="context-menu__item"
               onClick={() => {
-                viewportRef.current = { panX: 0, panY: 0, zoom: 1 };
-                applyViewport();
+                handleResetView();
                 setContextMenu(null);
               }}
             >
@@ -850,7 +885,11 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
         </div>
       )}
 
-      <div className="viewport-hud" aria-label="Viewport navigation">
+      <div
+        className="viewport-hud"
+        aria-label="Viewport navigation"
+        onPointerDown={(event) => event.stopPropagation()}
+      >
         <span ref={zoomLabelRef} className="viewport-hud__zoom">
           100%
         </span>

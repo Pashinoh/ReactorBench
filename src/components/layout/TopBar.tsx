@@ -99,6 +99,7 @@ export default function TopBar({
 
       {mode === 'workbench' && (
         <div className="top-bar__section top-bar__panels" role="group" aria-label="Panel visibility">
+          <span className="top-bar__panels-label">PANELS</span>
           <button
             type="button"
             className={`panel-toggle ${panels.left ? 'panel-toggle--active' : ''}`}

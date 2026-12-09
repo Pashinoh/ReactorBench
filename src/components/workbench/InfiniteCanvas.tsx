@@ -49,10 +49,10 @@ function placedBounds(blocks: readonly PlacedBlock[]): PlacedBounds {
   let maxX = -Infinity;
   let maxY = -Infinity;
   for (const block of blocks) {
-    minX = Math.min(minX, block.x - 20);
-    minY = Math.min(minY, block.y - 20);
-    maxX = Math.max(maxX, block.x + BLOCK_WIDTH + 20);
-    maxY = Math.max(maxY, block.y + BLOCK_HEIGHT + 40);
+    minX = Math.min(minX, block.x - 28);
+    minY = Math.min(minY, block.y - 24);
+    maxX = Math.max(maxX, block.x + BLOCK_WIDTH + 28);
+    maxY = Math.max(maxY, block.y + BLOCK_HEIGHT + 52);
   }
   return { minX, minY, maxX, maxY };
 }
@@ -191,9 +191,19 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
   fitAllRef.current = handleFitAll;
 
   useEffect(() => {
-    if (didInitialFit.current) return;
-    didInitialFit.current = true;
-    fitAllRef.current();
+    const svg = svgRef.current;
+    if (!svg) return;
+    const tryInitialFit = (): void => {
+      if (didInitialFit.current) return;
+      const rect = svg.getBoundingClientRect();
+      if (rect.width <= 40 || rect.height <= 40) return;
+      didInitialFit.current = true;
+      fitAllRef.current();
+    };
+    tryInitialFit();
+    const observer = new ResizeObserver(tryInitialFit);
+    observer.observe(svg);
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
@@ -667,7 +677,7 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
                   pointerEvents="all"
                 />
 
-                {/* Flat instrument card: elevated fill, hairline frame, small radius */}
+                {/* Flat instrument card: transparent by default, crisp hairline on hover/select */}
                 <rect
                   className="pid-node__card"
                   x={0}
@@ -677,23 +687,15 @@ export default function InfiniteCanvas({ snapshot }: InfiniteCanvasProps): JSX.E
                   rx={4}
                 />
 
-                {/* Kind accent rule along the top edge (identifies component type) */}
-                <rect className="pid-node__accent" x={0} y={0} width={BLOCK_WIDTH} height={2} />
-
-                {/* Selection ring */}
-                {isSelected && (
-                  <rect
-                    x={2}
-                    y={2}
-                    width={BLOCK_WIDTH - 4}
-                    height={BLOCK_HEIGHT - 4}
-                    rx={8}
-                    fill="none"
-                    stroke="var(--accent-tactical)"
-                    strokeWidth={1.25}
-                    strokeDasharray="4 3"
-                  />
-                )}
+                {/* Subtle centered accent tick identifying component kind */}
+                <rect
+                  className="pid-node__accent"
+                  x={24}
+                  y={0}
+                  width={BLOCK_WIDTH - 48}
+                  height={2}
+                  rx={1}
+                />
 
                 {/* Borderless P&ID SVG per real component */}
                 {block.kind === 'reactor-core' && (

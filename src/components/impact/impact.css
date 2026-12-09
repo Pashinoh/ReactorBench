@@ -1,16 +1,29 @@
 /* Mode 02 impact and map view.
  *
- * The view is an analysis bench: inputs on the left rail, the survey grid in
- * the middle, and the result readouts on the right rail. All colours reuse
- * the design tokens in src/index.css; hairline borders only.
+ * Full-bleed analysis stage: inputs on the left rail, an unboxed edge-to-edge
+ * survey map in the centre, and result readouts on the right rail.
  */
 
 .impact-view {
+  --impact-left-width: 252px;
+  --impact-right-width: 312px;
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr) 340px;
+  grid-template-columns: var(--impact-left-width) minmax(0, 1fr) var(--impact-right-width);
   height: 100%;
   min-height: 0;
   background: var(--bg-obsidian);
+}
+
+.impact-view--no-left {
+  grid-template-columns: minmax(0, 1fr) var(--impact-right-width);
+}
+
+.impact-view--no-right {
+  grid-template-columns: var(--impact-left-width) minmax(0, 1fr);
+}
+
+.impact-view--full-map {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .impact-view__rail {
@@ -30,21 +43,17 @@
 }
 
 .impact-view__map {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: relative;
+  width: 100%;
+  height: 100%;
   min-width: 0;
   min-height: 0;
-  padding: 18px;
+  padding: 0;
   background: var(--bg-obsidian);
   overflow: hidden;
-}
-
-.impact-map__plot {
-  position: relative;
-  flex-shrink: 0;
-  border: var(--hairline) solid var(--border-hairline);
-  background: var(--bg-surface);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
 }
 
 .impact-map__canvas {
@@ -53,6 +62,7 @@
   width: 100%;
   height: 100%;
   display: block;
+  pointer-events: none;
 }
 
 .impact-map__overlay {
@@ -64,19 +74,15 @@
 }
 
 .impact-map__ring-label,
-.impact-map__source-label,
-.impact-map__north-label,
-.impact-map__scale-label {
+.impact-map__source-label {
   fill: var(--text-steel);
-  font-family: var(--font-ui);
-  font-size: 420px;
+  font-family: var(--font-mono);
   font-weight: 600;
-  letter-spacing: 40px;
 }
 
-.impact-map__source-label,
-.impact-map__north-label {
+.impact-map__source-label {
   fill: var(--text-offwhite);
+  letter-spacing: 0.06em;
 }
 
 .impact-wind-trace {
@@ -94,13 +100,64 @@
 
 .impact-map__badge {
   position: absolute;
-  top: 10px;
-  left: 10px;
+  top: 12px;
+  left: 12px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
   pointer-events: none;
+  z-index: 5;
+}
+
+.impact-map__compass {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 7px;
+  background: rgba(9, 12, 16, 0.84);
+  border: var(--hairline) solid var(--border-hairline);
+  border-radius: 4px;
+  color: var(--text-offwhite);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.impact-map__scale {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 5px 8px;
+  background: rgba(9, 12, 16, 0.84);
+  border: var(--hairline) solid var(--border-hairline);
+  border-radius: 4px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.impact-map__scale-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-offwhite);
+}
+
+.impact-map__scale-bar {
+  height: 6px;
+  border-left: 1.5px solid var(--text-offwhite);
+  border-right: 1.5px solid var(--text-offwhite);
+  border-bottom: 1.5px solid var(--text-offwhite);
 }
 
 .impact-map__badge-value {
@@ -191,9 +248,9 @@
 .emp-hero {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin: 10px 12px;
-  padding: 12px;
+  gap: 6px;
+  margin: 8px 10px;
+  padding: 10px 12px;
   background: var(--bg-elevated);
   border: var(--hairline) solid var(--border-hairline);
   border-radius: 6px;
@@ -574,19 +631,10 @@
 
 /* Responsive ------------------------------------------------------------- */
 
-@media (max-width: 1320px) {
+@media (max-width: 1280px) {
   .impact-view {
-    grid-template-columns: 250px minmax(0, 1fr) 320px;
-  }
-}
-
-@media (max-width: 1120px) {
-  .impact-view {
-    grid-template-columns: 230px minmax(0, 1fr) 300px;
-  }
-
-  .impact-view__map {
-    padding: 12px;
+    --impact-left-width: 232px;
+    --impact-right-width: 288px;
   }
 
   .emp-hero__value {

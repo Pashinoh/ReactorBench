@@ -93,7 +93,7 @@ body,
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  background: #1b2028;
+  background: var(--bg-surface);
 }
 
 /* Mode 02 hides the inspector so the map can use the full width. */
@@ -121,11 +121,11 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   height: var(--top-bar-height);
   background: var(--bg-surface);
   border-bottom: var(--hairline) solid var(--border-hairline);
-  padding: 0 12px;
+  padding: 0 10px;
   flex-shrink: 0;
   z-index: 10;
 }
@@ -149,11 +149,12 @@ body,
 .top-bar__mode {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  flex-shrink: 0;
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   color: var(--text-steel);
 }
 
@@ -165,6 +166,8 @@ body,
   font: inherit;
   letter-spacing: inherit;
   color: var(--text-steel);
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
 }
 
@@ -215,6 +218,20 @@ body,
 @media (max-width: 1120px) {
   .top-bar__panels-label {
     display: none;
+  }
+
+  .top-bar__section {
+    gap: 6px;
+  }
+
+  .top-bar__select--preset {
+    max-width: 104px;
+    min-width: 0;
+  }
+
+  .top-bar__select--mission {
+    max-width: 112px;
+    min-width: 0;
   }
 }
 
@@ -284,6 +301,14 @@ body,
 @media (max-width: 1220px) {
   .top-bar__brand-text {
     display: none;
+  }
+
+  .top-bar__select--preset {
+    max-width: 112px;
+  }
+
+  .top-bar__select--mission {
+    max-width: 124px;
   }
 }
 
@@ -1508,23 +1533,35 @@ canvas.scope-canvas {
   flex: 1 1 auto;
 }
 
-/* Blueprint Canvas, Gray Panels, Resizers & Compact Telemetry ----------- */
+/* Consistent Obsidian / Surface Palette & Compact Telemetry ------------- */
+
+.workbench-telemetry-wrap {
+  flex-shrink: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 
 .left-sidebar,
 .inspector,
 .telemetry-bar {
-  background: #1b2028;
+  background: var(--bg-surface);
 }
 
 .workbench-canvas-wrap {
-  background: #07111e;
+  background: var(--bg-obsidian);
 }
 
 .telemetry-bar {
-  height: 100%;
-  border-top: none;
+  height: 124px;
+  border-top: var(--hairline) solid var(--border-hairline);
   padding: 6px 12px 8px;
   gap: 6px;
+}
+
+.telemetry-bar--collapsed {
+  height: auto;
+  padding: 5px 12px;
 }
 
 .telemetry-bar__body {
@@ -1542,7 +1579,7 @@ canvas.scope-canvas {
 .telemetry-bar__scope {
   min-height: 56px;
   height: 100%;
-  background: #07111e;
+  background: var(--bg-obsidian);
 }
 
 /* Interactive Wires, Port Highlights & Context Menu -------------------- */
@@ -1673,8 +1710,19 @@ canvas.scope-canvas {
 }
 
 .block-node--selected .pid-node__card {
+  fill: rgba(241, 109, 52, 0.05);
   stroke: var(--accent-tactical);
-  stroke-opacity: 0.55;
+  stroke-opacity: 0.72;
+}
+
+.pid-node__accent {
+  opacity: 0.45;
+  transition: opacity 120ms ease;
+}
+
+.pid-node:hover .pid-node__accent,
+.block-node--selected .pid-node__accent {
+  opacity: 1;
 }
 
 .pid-node--reactor-core .pid-node__accent {

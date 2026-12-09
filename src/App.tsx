@@ -13,7 +13,6 @@ import { decodeShareHash } from './utils/urlHashCodec';
 
 const LEFT_PANEL_WIDTH = 200;
 const RIGHT_PANEL_WIDTH = 320;
-const BOTTOM_PANEL_HEIGHT = 124;
 
 /**
  * The render loop (fixed-step physics + oscilloscope) lives outside React and
@@ -81,21 +80,14 @@ export default function App(): JSX.Element {
               <InfiniteCanvas snapshot={snapshot} />
             </div>
             {panels.bottom && (
-              <div
-                style={{
-                  height: `${BOTTOM_PANEL_HEIGHT}px`,
-                  minHeight: 0,
-                  display: 'flex',
-                  flexDirection: 'column',
-                }}
-              >
+              <div className="workbench-telemetry-wrap">
                 <TelemetryBar snapshot={snapshot} />
               </div>
             )}
           </div>
         </div>
         <div className={`view-layer ${isImpact ? 'view-layer--active' : ''}`}>
-          <ImpactMapView snapshot={snapshot} />
+          <ImpactMapView snapshot={snapshot} showLeft={panels.left} showRight={panels.right} />
         </div>
       </main>
       {!isImpact && panels.right && (

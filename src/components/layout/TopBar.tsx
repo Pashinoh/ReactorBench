@@ -97,22 +97,22 @@ export default function TopBar({
         </button>
       </div>
 
-      {mode === 'workbench' && (
-        <div className="top-bar__section top-bar__panels" role="group" aria-label="Panel visibility">
-          <span className="top-bar__panels-label">PANELS</span>
-          <button
-            type="button"
-            className={`panel-toggle ${panels.left ? 'panel-toggle--active' : ''}`}
-            aria-pressed={panels.left}
-            aria-label="Left panel"
-            title={panels.left ? 'Hide left panel' : 'Show left panel'}
-            onClick={() => onTogglePanel('left')}
-          >
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.6" />
-              <path d="M9 4v16" stroke="currentColor" strokeWidth="1.6" />
-            </svg>
-          </button>
+      <div className="top-bar__section top-bar__panels" role="group" aria-label="Panel visibility">
+        <span className="top-bar__panels-label">PANELS</span>
+        <button
+          type="button"
+          className={`panel-toggle ${panels.left ? 'panel-toggle--active' : ''}`}
+          aria-pressed={panels.left}
+          aria-label="Left panel"
+          title={panels.left ? 'Hide left panel' : 'Show left panel'}
+          onClick={() => onTogglePanel('left')}
+        >
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.6" />
+            <path d="M9 4v16" stroke="currentColor" strokeWidth="1.6" />
+          </svg>
+        </button>
+        {mode === 'workbench' && (
           <button
             type="button"
             className={`panel-toggle ${panels.bottom ? 'panel-toggle--active' : ''}`}
@@ -126,21 +126,21 @@ export default function TopBar({
               <path d="M3 16h18" stroke="currentColor" strokeWidth="1.6" />
             </svg>
           </button>
-          <button
-            type="button"
-            className={`panel-toggle ${panels.right ? 'panel-toggle--active' : ''}`}
-            aria-pressed={panels.right}
-            aria-label="Right panel"
-            title={panels.right ? 'Hide right panel' : 'Show right panel'}
-            onClick={() => onTogglePanel('right')}
-          >
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.6" />
-              <path d="M15 4v16" stroke="currentColor" strokeWidth="1.6" />
-            </svg>
-          </button>
-        </div>
-      )}
+        )}
+        <button
+          type="button"
+          className={`panel-toggle ${panels.right ? 'panel-toggle--active' : ''}`}
+          aria-pressed={panels.right}
+          aria-label="Right panel"
+          title={panels.right ? 'Hide right panel' : 'Show right panel'}
+          onClick={() => onTogglePanel('right')}
+        >
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.6" />
+            <path d="M15 4v16" stroke="currentColor" strokeWidth="1.6" />
+          </svg>
+        </button>
+      </div>
 
       <div className="top-bar__section top-bar__primary">
         <label htmlFor="top-bar-preset-select" className="preset-select__label">

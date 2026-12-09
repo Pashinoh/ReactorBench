@@ -18,6 +18,15 @@ export default function BlockInspector({ snapshot }: BlockInspectorProps): JSX.E
       <div className="block-inspector__card">
           <div className="block-inspector__header">
             <span className="inspector__label">{spec?.label ?? ''}</span>
+            <button
+              type="button"
+              className="block-inspector__remove"
+              title={`Remove ${spec?.label ?? 'component'} from the canvas`}
+              aria-label={`Remove ${spec?.label ?? 'component'} from the canvas`}
+              onClick={() => appStore.removeBlock(block.id)}
+            >
+              REMOVE
+            </button>
           </div>
 
           {block.kind === 'reactor-core' && (

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { appStore, useAppSnapshot } from './store/useAppStore';
-import TopBar from './components/layout/TopBar';
+import TopBar, { type PanelKey, type PanelVisibility } from './components/layout/TopBar';
 import InfiniteCanvas from './components/workbench/InfiniteCanvas';
 import ComponentDock from './components/workbench/ComponentDock';
 import ControlDeck from './components/workbench/ControlDeck';
@@ -24,6 +24,16 @@ export default function App(): JSX.Element {
   const [rightWidth, setRightWidth] = useState(320);
   const [bottomHeight, setBottomHeight] = useState(124);
   const [mcpGuideOpen, setMcpGuideOpen] = useState(false);
+  const [panels, setPanels] = useState<PanelVisibility>({
+    left: true,
+    bottom: true,
+    right: true,
+  });
+  const showRight = panels.right && !isImpact;
+
+  const togglePanel = (panel: PanelKey): void => {
+    setPanels((prev) => ({ ...prev, [panel]: !prev[panel] }));
+  };
 
   const startDrag = (
     axis: 'left' | 'right' | 'bottom',
@@ -72,50 +82,70 @@ export default function App(): JSX.Element {
   return (
     <div
       className={`app ${isImpact ? 'app--impact' : ''}`}
-      style={!isImpact ? { gridTemplateColumns: `1fr 4px ${rightWidth}px` } : undefined}
+      style={!isImpact ? { gridTemplateColumns: showRight ? `1fr 4px ${rightWidth}px` : '1fr' } : undefined}
     >
       <header className="top-bar-zone">
-        <TopBar snapshot={snapshot} onOpenMcpGuide={() => setMcpGuideOpen(true)} />
+        <TopBar
+          snapshot={snapshot}
+          onOpenMcpGuide={() => setMcpGuideOpen(true)}
+          panels={panels}
+          onTogglePanel={togglePanel}
+        />
       </header>
       <main className="canvas-zone">
         {/* Both views stay mounted so the workbench viewport survives a visit
             to the impact map. */}
         <div
           className={`view-layer workbench-layer ${isImpact ? '' : 'view-layer--active'}`}
-          style={{ gridTemplateColumns: `${leftWidth}px 4px 1fr` }}
+          style={{ gridTemplateColumns: panels.left ? `${leftWidth}px 4px 1fr` : '1fr' }}
         >
-          <aside className="left-sidebar" aria-label="Components and reactor controls">
-            <ComponentDock />
-            <ControlDeck snapshot={snapshot} />
-          </aside>
-          <div
-            className="resizer-x"
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Resize left sidebar"
-            onPointerDown={(event) => startDrag('left', event)}
-          />
+          {panels.left && (
+            <>
+              <aside className="left-sidebar" aria-label="Components and reactor controls">
+                <ComponentDock />
+                <ControlDeck snapshot={snapshot} />
+              </aside>
+              <div
+                className="resizer-x"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize left sidebar"
+                onPointerDown={(event) => startDrag('left', event)}
+              />
+            </>
+          )}
           <div className="workbench-center">
             <div className="workbench-canvas-wrap">
               <InfiniteCanvas snapshot={snapshot} />
             </div>
-            <div
-              className="resizer-y"
-              role="separator"
-              aria-orientation="horizontal"
-              aria-label="Resize telemetry bar"
-              onPointerDown={(event) => startDrag('bottom', event)}
-            />
-            <div style={{ height: `${bottomHeight}px`, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-              <TelemetryBar snapshot={snapshot} />
-            </div>
+            {panels.bottom && (
+              <>
+                <div
+                  className="resizer-y"
+                  role="separator"
+                  aria-orientation="horizontal"
+                  aria-label="Resize telemetry bar"
+                  onPointerDown={(event) => startDrag('bottom', event)}
+                />
+                <div
+                  style={{
+                    height: `${bottomHeight}px`,
+                    minHeight: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                  }}
+                >
+                  <TelemetryBar snapshot={snapshot} />
+                </div>
+              </>
+            )}
           </div>
         </div>
         <div className={`view-layer ${isImpact ? 'view-layer--active' : ''}`}>
           <ImpactMapView snapshot={snapshot} />
         </div>
       </main>
-      {!isImpact && (
+      {!isImpact && panels.right && (
         <div
           className="resizer-x"
           role="separator"
@@ -124,9 +154,11 @@ export default function App(): JSX.Element {
           onPointerDown={(event) => startDrag('right', event)}
         />
       )}
-      <aside className="inspector-zone">
-        <SmartInspector snapshot={snapshot} />
-      </aside>
+      {!isImpact && panels.right && (
+        <aside className="inspector-zone">
+          <SmartInspector snapshot={snapshot} />
+        </aside>
+      )}
       {snapshot.aiModalOpen && <ByokModal snapshot={snapshot} />}
       {mcpGuideOpen && <McpGuideModal open={mcpGuideOpen} onClose={() => setMcpGuideOpen(false)} />}
     </div>

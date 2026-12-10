@@ -1,0 +1,10 @@
+node_modules/
+dist/
+src-tauri/target/
+mcp-server/.dist/
+ml-training/
+openspec/
+.git/
+.vercel/
+.env
+.env.*

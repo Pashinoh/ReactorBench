@@ -10,9 +10,15 @@ import { analyzeTelemetry } from '../../services/aiAdapter';
 
 interface SmartInspectorProps {
   snapshot: AppSnapshot;
+  activeTab?: 'ai' | 'verify';
+  onTabChange?: (tab: 'ai' | 'verify') => void;
 }
 
-export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.Element {
+export default function SmartInspector({
+  snapshot,
+  activeTab,
+  onTabChange,
+}: SmartInspectorProps): JSX.Element {
   const {
     status,
     prediction,
@@ -25,7 +31,12 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
   const [question, setQuestion] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
   const [brief, setBrief] = useState<SafetyBrief | null>(null);
-  const [inspectorTab, setInspectorTab] = useState<'ai' | 'verify'>('ai');
+  const [internalTab, setInternalTab] = useState<'ai' | 'verify'>('ai');
+  const inspectorTab = activeTab ?? internalTab;
+  const setInspectorTab = (next: 'ai' | 'verify'): void => {
+    setInternalTab(next);
+    onTabChange?.(next);
+  };
   const [verifyReport, setVerifyReport] = useState<VerificationReport | null>(null);
   const [verifyDurationMs, setVerifyDurationMs] = useState<number | null>(null);
 
@@ -201,7 +212,7 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
         </div>
       )}
 
-      <div className="inspector__section">
+      <div className="inspector__section" data-tour="safety-guard">
         <h2 className="inspector__title">Predictive Safety Guard</h2>
 
         <div className="guard-panel">
@@ -296,7 +307,7 @@ export default function SmartInspector({ snapshot }: SmartInspectorProps): JSX.E
         </div>
       </div>
 
-      <div className="inspector__section inspector__section--grow">
+      <div className="inspector__section inspector__section--grow" data-tour="safety-analyst">
         <div className="analyst-header">
           <h2 className="inspector__title" style={{ margin: 0 }}>
             Safety Analyst

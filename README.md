@@ -11,6 +11,8 @@ impact map plus the data-driven micro-animations** (days 7-8), the **Safety Anal
 (days 9-10), and the **IPCC/OWID Decarbonization Ledger, Verify & Math tab, URL Share (`#cfg=`),
 and Tauri v2 desktop build** (days 11-12).
 
+Release history lives in [CHANGELOG.md](CHANGELOG.md).
+
 ## Prerequisites
 
 - Node.js 22.12 or newer (verified on Node 24; Vite 8 and Vitest 5 do not support Node 20)

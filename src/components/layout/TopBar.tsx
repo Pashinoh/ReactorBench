@@ -6,6 +6,7 @@ import { encodeShareHash } from '../../utils/urlHashCodec';
 interface TopBarProps {
   snapshot: ReturnType<typeof useAppSnapshot>;
   onOpenMcpGuide?: () => void;
+  onOpenGuide?: () => void;
   panels: PanelVisibility;
   onTogglePanel: (panel: PanelKey) => void;
 }
@@ -26,6 +27,7 @@ const PRESETS: { id: string; label: string }[] = [
 export default function TopBar({
   snapshot,
   onOpenMcpGuide,
+  onOpenGuide,
   panels,
   onTogglePanel,
 }: TopBarProps): JSX.Element {
@@ -142,7 +144,7 @@ export default function TopBar({
         </button>
       </div>
 
-      <div className="top-bar__section top-bar__primary">
+      <div className="top-bar__section top-bar__primary" data-tour="top-bar-primary">
         <label htmlFor="top-bar-preset-select" className="preset-select__label">
           Preset
         </label>
@@ -232,6 +234,18 @@ export default function TopBar({
             aria-label="Open MCP connection guide"
           >
             MCP
+          </button>
+        )}
+
+        {onOpenGuide && (
+          <button
+            type="button"
+            className="button button--compact"
+            onClick={onOpenGuide}
+            aria-label="Open usage guide and live tour"
+            title="Usage guide and interactive live tour"
+          >
+            GUIDE
           </button>
         )}
       </div>

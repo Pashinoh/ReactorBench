@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type JSX } from 'react';
-import { appStore, useAppSnapshot } from './store/useAppStore';
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
+import { appStore, useAppSnapshot, type WorkMode } from './store/useAppStore';
 import TopBar, { type PanelKey, type PanelVisibility } from './components/layout/TopBar';
 import InfiniteCanvas from './components/workbench/InfiniteCanvas';
 import ComponentDock from './components/workbench/ComponentDock';
@@ -9,6 +9,8 @@ import SmartInspector from './components/inspector/SmartInspector';
 import ImpactMapView from './components/impact/ImpactMapView';
 import ByokModal from './components/layout/ByokModal';
 import McpGuideModal from './components/layout/McpGuideModal';
+import GuideModal from './components/layout/GuideModal';
+import LiveTourOverlay from './components/layout/LiveTourOverlay';
 import { decodeShareHash } from './utils/urlHashCodec';
 
 const LEFT_PANEL_WIDTH = 200;
@@ -24,6 +26,9 @@ export default function App(): JSX.Element {
   const snapshot = useAppSnapshot();
   const isImpact = snapshot.mode === 'impact';
   const [mcpGuideOpen, setMcpGuideOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [tourStep, setTourStep] = useState<number | null>(null);
+  const [inspectorTab, setInspectorTab] = useState<'ai' | 'verify'>('ai');
   const [panels, setPanels] = useState<PanelVisibility>({
     left: true,
     bottom: true,
@@ -34,6 +39,29 @@ export default function App(): JSX.Element {
   const togglePanel = (panel: PanelKey): void => {
     setPanels((prev) => ({ ...prev, [panel]: !prev[panel] }));
   };
+
+  const handleEnsureTourContext = useCallback(
+    (mode: WorkMode, requiredPanels: Partial<PanelVisibility>, ensureSafetyTab?: boolean): void => {
+      if (appStore.getSnapshot().mode !== mode) {
+        appStore.setMode(mode);
+      }
+      if (
+        requiredPanels.left !== undefined ||
+        requiredPanels.bottom !== undefined ||
+        requiredPanels.right !== undefined
+      ) {
+        setPanels((prev) => ({
+          left: requiredPanels.left ?? prev.left,
+          bottom: requiredPanels.bottom ?? prev.bottom,
+          right: requiredPanels.right ?? prev.right,
+        }));
+      }
+      if (ensureSafetyTab) {
+        setInspectorTab('ai');
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     if (loopStarted.current) return;
@@ -58,6 +86,7 @@ export default function App(): JSX.Element {
         <TopBar
           snapshot={snapshot}
           onOpenMcpGuide={() => setMcpGuideOpen(true)}
+          onOpenGuide={() => setGuideOpen(true)}
           panels={panels}
           onTogglePanel={togglePanel}
         />
@@ -92,11 +121,30 @@ export default function App(): JSX.Element {
       </main>
       {!isImpact && panels.right && (
         <aside className="inspector-zone">
-          <SmartInspector snapshot={snapshot} />
+          <SmartInspector
+            snapshot={snapshot}
+            activeTab={inspectorTab}
+            onTabChange={setInspectorTab}
+          />
         </aside>
       )}
       {snapshot.aiModalOpen && <ByokModal snapshot={snapshot} />}
       {mcpGuideOpen && <McpGuideModal open={mcpGuideOpen} onClose={() => setMcpGuideOpen(false)} />}
+      {guideOpen && (
+        <GuideModal
+          open={guideOpen}
+          onClose={() => setGuideOpen(false)}
+          onStartTour={() => setTourStep(0)}
+        />
+      )}
+      {tourStep !== null && (
+        <LiveTourOverlay
+          stepIndex={tourStep}
+          onStepChange={setTourStep}
+          onClose={() => setTourStep(null)}
+          onEnsureContext={handleEnsureTourContext}
+        />
+      )}
     </div>
   );
 }
